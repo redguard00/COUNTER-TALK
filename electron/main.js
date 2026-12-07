@@ -9,6 +9,7 @@ const {
 const settings = require('./settings');
 const { createTray, applyLoginItem } = require('./tray');
 const { registerHotkeys } = require('./hotkeys');
+const { initUpdater } = require('./updater');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -546,6 +547,9 @@ if (!app.requestSingleInstanceLock()) {
     registerAppProtocol();
     configureSession();
     registerIpc();
+
+    // Otomatik güncellemeyi başlat
+    initUpdater(() => mainWin);
 
     settings.load();
     widgetWanted = settings.get('widgetVisible') !== false;

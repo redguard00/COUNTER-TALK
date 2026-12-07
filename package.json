@@ -7,11 +7,53 @@
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "main": "electron/main.js",
+  "repository": "https://github.com/redguard00/COUNTER-TALK",
   "scripts": {
     "start": "electron .",
-    "web": "npx --yes http-server web -p 8000 -c-1"
+    "web": "npx --yes http-server web -p 8000 -c-1",
+    "dist": "electron-builder --win --publish never",
+    "release": "electron-builder --win --publish always"
+  },
+  "build": {
+    "appId": "com.redguard.countertalk",
+    "productName": "Counter Talk",
+    "files": [
+      "electron/**",
+      "web/**",
+      "build/icon.*",
+      "package.json",
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.md"
+    ],
+    "win": {
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Counter Talk",
+      "license": "LICENSE",
+      "perMachine": false,
+      "installerLanguages": [
+        "tr_TR"
+      ],
+      "language": "1055",
+      "artifactName": "CounterTalk-Setup-${version}.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "redguard00",
+      "repo": "COUNTER-TALK",
+      "releaseType": "release"
+    }
   },
   "devDependencies": {
-    "electron": "45.6.1"
+    "electron": "45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }
