@@ -6,6 +6,9 @@
 const {
   app, BrowserWindow, Menu, desktopCapturer, ipcMain, net, protocol, screen, session, shell
 } = require('electron');
+const settings = require('./settings');
+const { createTray, applyLoginItem } = require('./tray');
+const { registerHotkeys } = require('./hotkeys');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -42,6 +45,10 @@ let widgetForced = false;     // "W" modu: odada olmasan da widget görünür, a
 let pendingDisplayId = null;  // sıradaki ekran paylaşımında verilecek monitör
 const viewerWindows = new Set(); // açık izleme pencereleri (BrowserWindow kimlikleri)
 let quitting = false;
+let tray = null;
+let stopHotkeys = null;
+let trayKey = '';               // tepsi menüsünü sadece ilgili bilgiler değişince yenile
+const startHidden = process.argv.includes('--gizli'); // Windows açılışında: pencere yok, sadece tepsi
 let splashShownAt = 0;        // açılış sahnesinin ekrana geldiği an (süre buradan sayılır)
 let onSplashShown = null;
 
@@ -271,7 +278,20 @@ function createMainWindow() {
   win.on('maximize', sendWinState);
   win.on('unmaximize', sendWinState);
   win.on('restore', sendWinState);
-  win.on('close', () => { quitting = true; });
+  // Kapatma düğmesi: ayar açıksa uygulama kapanmaz, tepsiye iner (odadaysan konuşma sürer).
+  win.on('close', (event) => {
+    if (!quitting && tray && settings.get('closeToTray')) {
+      event.preventDefault();
+      win.hide();
+      if (!settings.get('trayHintShown')) {
+        settings.set('trayHintShown', true);
+        tray.balloon('Counter Talk arka planda',
+          'Uygulama kapanmadı, saatin yanındaki simgede. Tamamen çıkmak için simgeye sağ tıkla → Çıkış.');
+      }
+      return;
+    }
+    quitting = true;
+  });
   win.on('closed', () => {
     mainWin = null;
     if (alive(widgetWin)) widgetWin.destroy();
@@ -350,6 +370,48 @@ function syncWidgetVisibility() {
   }
 }
 
+function setWidgetWanted(on) {
+  widgetWanted = !!on;
+  settings.set('widgetVisible', widgetWanted);
+  syncWidgetVisibility();
+  updateTray();
+}
+
+// Tepsi menüsü / kısayol: widget'ı aç-kapa. Ana pencere de gizliyse hiçbir şey görünmez kalmasın.
+function toggleWidget() {
+  if (!alive(widgetWin)) return;
+  if (widgetWin.isVisible()) {
+    // W modundaysak (ana pencere gizli) önce ana pencereyi geri getir.
+    if (alive(mainWin) && !mainWin.isVisible()) showMain();
+    setWidgetWanted(false);
+    return;
+  }
+  // Odada değilken widget normalde gizli; kısayolla istendiyse yine de göster.
+  if (!(lastState && lastState.joined)) widgetForced = true;
+  setWidgetWanted(true);
+}
+
+function toggleMute() {
+  if (!alive(mainWin) || !(lastState && lastState.joined)) return;
+  mainWin.webContents.send('ct:command', { type: 'toggleMute' });
+}
+
+function updateTray(force) {
+  if (!tray) return;
+  const st = lastState || {};
+  const info = {
+    joined: !!st.joined,
+    muted: !!(st.me && st.me.muted),
+    room: st.room || '',
+    peerCount: (Array.isArray(st.peers) ? st.peers.length : 0) + (st.joined ? 1 : 0),
+    widgetVisible: widgetWanted
+  };
+  const key = JSON.stringify(info);
+  if (!force && key === trayKey) return;
+  trayKey = key;
+  tray.update(info);
+}
+
 function setWidgetExpanded(expanded) {
   if (!alive(widgetWin)) return;
   widgetExpanded = !!expanded;
@@ -401,6 +463,7 @@ function registerIpc() {
     lastState = state;
     if (alive(widgetWin)) widgetWin.webContents.send('ct:state', state);
     syncWidgetVisibility();
+    updateTray();
   });
 
   ipcMain.on('ct:command', (event, raw) => {
@@ -433,15 +496,13 @@ function registerIpc() {
     if (!isFrom(event, widgetWin)) return;
     // Ana pencere de gizliyken widget'ı kapatmak uygulamayı görünmez yapar; ana pencereyi geri getir.
     if (alive(mainWin) && !mainWin.isVisible()) { showMain(); return; }
-    widgetWanted = false;
-    syncWidgetVisibility();
+    setWidgetWanted(false);
   });
 
   ipcMain.on('ct:widget-mode', (event) => {
     if (!isFrom(event, mainWin) || !alive(widgetWin)) return;
-    widgetWanted = true;
     widgetForced = true;
-    syncWidgetVisibility();
+    setWidgetWanted(true);
     mainWin.hide();
   });
 
@@ -467,8 +528,7 @@ function registerIpc() {
 
   ipcMain.on('ct:widget-visible', (event, visible) => {
     if (!isFrom(event, mainWin)) return;
-    widgetWanted = !!visible;
-    syncWidgetVisibility();
+    setWidgetWanted(visible);
   });
 }
 
@@ -486,6 +546,31 @@ if (!app.requestSingleInstanceLock()) {
     registerAppProtocol();
     configureSession();
     registerIpc();
+
+    settings.load();
+    widgetWanted = settings.get('widgetVisible') !== false;
+    // Windows kaydı ile ayar farklıysa (kullanıcı Görev Yöneticisi'nden kapattıysa) Windows'u esas al.
+    try {
+      const atLogin = !!app.getLoginItemSettings({ args: app.isPackaged ? ['--gizli'] : [app.getAppPath(), '--gizli'] }).openAtLogin;
+      if (atLogin !== !!settings.get('launchAtStartup')) settings.set('launchAtStartup', atLogin);
+    } catch (err) {}
+    tray = createTray({
+      iconPath: ICON_PATH,
+      onShowMain: () => showMain(),
+      onToggleWidget: () => toggleWidget(),
+      onToggleMute: () => toggleMute(),
+      onQuit: () => { quitting = true; app.quit(); },
+      settings
+    });
+    updateTray(true);
+    stopHotkeys = registerHotkeys(settings, { onToggleMute: toggleMute, onToggleWidget: toggleWidget });
+
+    if (startHidden) {
+      // Windows açılışında: açılış sahnesi ve ana pencere yok; tepsiden açılır.
+      mainWin = createMainWindow();
+      widgetWin = createWidget();
+      return;
+    }
 
     splashWin = createSplash();
     mainWin = createMainWindow();
@@ -515,5 +600,11 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', () => { quitting = true; });
+  app.on('before-quit', () => {
+    quitting = true;
+    settings.flush();
+  });
+  app.on('will-quit', () => {
+    if (stopHotkeys) stopHotkeys();
+  });
 }

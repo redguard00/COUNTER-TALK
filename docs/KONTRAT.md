@@ -214,6 +214,14 @@ window.ctWidget = {
 
 ---
 
+### 6d. Tepsi, ayarlar, kısayollar (G07)
+- `electron/settings.js` → `userData/ayarlar.json` (bkz. G07 görev dosyası). Ek anahtar: `trayHintShown`.
+- Kısayollar (varsayılan): **Alt+Shift+M** mikrofon aç/kapat (sadece odadayken), **Alt+Shift+W** widget aç/kapat.
+- Kapat düğmesi uygulamayı kapatmaz, tepsiye indirir (`closeToTray`). Tamamen çıkış: tepsi menüsü → Çıkış.
+- `--gizli` argümanıyla açılırsa pencere göstermez (Windows açılışında kullanılır).
+
+---
+
 ## 7. Değiştirilmemesi gerekenler (arayüz değişikliği yaparken)
 
 - `modul_sesli_sohbet.js`'nin kullandığı `id="ct-…"` adları (ör. `ct-name`, `ct-room`, `ct-mute`, `ct-share`,
