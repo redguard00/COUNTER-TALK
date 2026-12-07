@@ -1,0 +1,300 @@
+/* =========================================================================
+   Counter Talk — Widget
+   Pencere 460×76 (daraltılmış) / 460×196 (genişletilmiş). Pencere şeffaf;
+   görünen her şey kenarlardan 6 px içeride.
+   ========================================================================= */
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: transparent !important;
+  overflow: hidden;
+}
+
+body {
+  font-family: 'Urbanist', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ct-text);
+  user-select: none;
+}
+
+[hidden] { display: none !important; }
+
+.ct-widget {
+  position: absolute;
+  inset: 6px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--ct-glass-3);
+  box-shadow: inset 0 0 0 1px var(--ct-line-2), 0 10px 28px -12px rgba(0, 0, 0, .45);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+/* ---------------------------------------------------------------- şerit */
+
+.ct-strip {
+  flex: 0 0 64px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 4px;
+  -webkit-app-region: drag;
+}
+
+.ct-drag-handle {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 36px;
+  color: var(--ct-faint);
+  cursor: grab;
+}
+.ct-drag-handle svg { width: 16px; height: 16px; }
+
+.ct-avatars {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  padding: 6px 4px;
+}
+
+.ct-not-joined {
+  flex: 1;
+  min-width: 0;
+  color: var(--ct-muted);
+}
+.ct-not-joined p { margin: 0; font-size: 13px; }
+
+/* ---------------------------------------------------------------- avatar */
+
+.ct-avatar {
+  --avatar-hue: 0;
+  --level: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: .02em;
+  background: hsl(var(--avatar-hue) calc(62% * var(--ct-sat)) 88%);
+  color: hsl(var(--avatar-hue) calc(45% * var(--ct-sat)) 24%);
+  transition: box-shadow 120ms ease-out, opacity 200ms;
+  -webkit-app-region: no-drag;
+}
+:root[data-theme="dark"] .ct-avatar {
+  background: hsl(var(--avatar-hue) calc(32% * var(--ct-sat)) 28%);
+  color: hsl(var(--avatar-hue) calc(80% * var(--ct-sat)) 88%);
+}
+
+/* Konuşurken: yeşil halka + seviyeye göre hafif parlama */
+.ct-avatar.speaking {
+  box-shadow:
+    0 0 0 2.5px var(--ct-up),
+    0 0 calc(4px + var(--level) * 12px) calc(var(--level) * 3px) color-mix(in srgb, var(--ct-up) 55%, transparent);
+}
+
+.ct-avatar.disconnected { opacity: .45; }
+.ct-avatar.can-view { cursor: pointer; }
+.ct-avatar.can-view:focus-visible { outline: 2px solid var(--ct-text); outline-offset: 3px; }
+
+.ct-avatar-badge {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ct-glass-3);
+  pointer-events: none;
+}
+.ct-avatar-badge svg { width: 11px; height: 11px; }
+
+.ct-avatar-badge.muted-icon {
+  right: -3px;
+  bottom: -3px;
+  background: var(--ct-down);
+  color: #fff;
+}
+
+.ct-avatar-badge.sharing-icon {
+  left: -3px;
+  top: -3px;
+  background: var(--ct-glass-3);
+  color: var(--ct-text);
+  box-shadow: 0 0 0 1.5px var(--ct-text), 0 0 0 3px var(--ct-glass-3);
+}
+.ct-avatar.viewing .ct-avatar-badge.sharing-icon {
+  background: var(--ct-up);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--ct-glass-3);
+}
+
+.ct-more {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--ct-well);
+  color: var(--ct-muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* ---------------------------------------------------------------- düğmeler */
+
+.ct-controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ct-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ct-glass-2);
+  box-shadow: inset 0 0 0 1px var(--ct-line-2);
+  color: var(--ct-text);
+  cursor: pointer;
+  transition: background-color 120ms, color 120ms, transform 120ms;
+  -webkit-app-region: no-drag;
+}
+.ct-btn:hover { background: var(--ct-well); }
+.ct-btn:active { transform: scale(.94); }
+.ct-btn:focus-visible { outline: 2px solid var(--ct-text); outline-offset: 2px; }
+.ct-btn:disabled { opacity: .4; cursor: default; transform: none; }
+.ct-btn svg { width: 18px; height: 18px; }
+
+/* Mikrofon: açıkken nane, kapalıyken kırmızı */
+.ct-btn-mute { background: var(--ct-mint); color: var(--ct-tile-text); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); }
+.ct-btn-mute .i-off { display: none; }
+.ct-btn-mute.is-muted { background: var(--ct-down-soft); color: var(--ct-down); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ct-down) 35%, transparent); }
+.ct-btn-mute.is-muted .i-on { display: none; }
+.ct-btn-mute.is-muted .i-off { display: block; }
+
+/* Ekran paylaşımı açıkken */
+.ct-btn-share.is-on { background: var(--ct-up-soft); color: var(--ct-up); box-shadow: inset 0 0 0 1.5px var(--ct-up); }
+
+.ct-btn-expand svg { transition: transform 200ms; }
+.ct-widget[data-state="expanded"] .ct-btn-expand svg { transform: rotate(180deg); }
+
+/* ---------------------------------------------------------------- panel (genişletilmiş) */
+
+.ct-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--ct-line);
+  -webkit-app-region: no-drag;
+}
+
+.ct-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+}
+.ct-room-code { font-weight: 800; letter-spacing: .04em; }
+.ct-net-status { color: var(--ct-faint); font-weight: 600; }
+.ct-net-status.warn { color: var(--ct-warn); }
+
+.ct-peers-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ct-line-2) transparent;
+}
+
+.ct-peer-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  background: var(--ct-well);
+}
+
+.ct-peer-avatar {
+  --avatar-hue: 0;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 800;
+  background: hsl(var(--avatar-hue) calc(62% * var(--ct-sat)) 88%);
+  color: hsl(var(--avatar-hue) calc(45% * var(--ct-sat)) 24%);
+  transition: box-shadow 120ms;
+}
+:root[data-theme="dark"] .ct-peer-avatar {
+  background: hsl(var(--avatar-hue) calc(32% * var(--ct-sat)) 28%);
+  color: hsl(var(--avatar-hue) calc(80% * var(--ct-sat)) 88%);
+}
+.ct-peer-avatar.speaking { box-shadow: 0 0 0 2px var(--ct-up); }
+
+.ct-peer-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ct-peer-name { font-size: 12.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-peer-status { font-size: 11px; color: var(--ct-faint); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-peer-status.muted { color: var(--ct-down); }
+.ct-peer-status.warn { color: var(--ct-warn); }
+
+.ct-btn-watch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ct-pill);
+  color: var(--ct-on-pill);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ct-btn-watch svg { width: 14px; height: 14px; }
+.ct-btn-watch.on { background: var(--ct-up-soft); color: var(--ct-up); box-shadow: inset 0 0 0 1.5px var(--ct-up); }
+.ct-btn-watch:focus-visible { outline: 2px solid var(--ct-text); outline-offset: 2px; }
+
+.ct-empty { margin: 6px 2px; color: var(--ct-faint); font-size: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-avatar, .ct-btn, .ct-btn-expand svg, .ct-peer-avatar { transition: none; }
+  .ct-avatar.speaking { box-shadow: 0 0 0 2.5px var(--ct-up); }
+}
