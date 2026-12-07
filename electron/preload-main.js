@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('ctApp', {
     return () => ipcRenderer.removeListener('ct:command', handler);
   },
   setWidgetVisible: (visible) => ipcRenderer.send('ct:widget-visible', !!visible),
+  // Windows'un sohbet sırasında diğer sesleri kısması: 'get' | 'fix' | 'undo' | 'open' → Promise<{ supported, value, error? }>
+  ducking: (action) => ipcRenderer.invoke('ct:ducking', String(action)),
   // "W" düğmesi: ana pencere gizlenir, sadece widget kalır.
   enterWidgetMode: () => ipcRenderer.send('ct:widget-mode'),
   // Çerçevesiz pencerenin kendi düğmeleri: 'minimize' | 'toggleMaximize' | 'close'

@@ -22,7 +22,9 @@ Teknik ayrıntılar ve tüm parçaların uyması gereken kurallar: **`docs/KONTR
 | Lisans | ✅ `LICENSE` (tüm hakları saklı) + `THIRD_PARTY_NOTICES.md` (ReactHive ve Code And Chill MIT bildirimleri) |
 | G06 İzleme penceresi bağlantısı | ✅ bitti (Claude) |
 | G07 Tepsi, ayarlar, kısayollar | ✅ bitti (Haiku yazdı, Claude düzeltip bağladı) |
-| G08, G09 | ⏳ ajanlara verilebilir (birbirini beklemez) |
+| G08 Paketleme, GitHub yayını, güncelleme | ✅ bitti (Haiku; Claude güncelleme penceresini düzeltti) |
+| Ses: cızırtı, oyun sesinin kısılması | ✅ bitti (Claude) |
+| G09 README | ⏳ ajana verilebilir |
 | G10 | ⏳ v0.1.0'dan sonra (Claude) |
 
 **Çalıştırma:** `npm install` → `npm start`. Geliştirme modunda F12 her pencerede geliştirici araçlarını açar.

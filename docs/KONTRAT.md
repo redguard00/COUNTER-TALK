@@ -181,6 +181,7 @@ window.ctWidget = {
 | `ct:win` | ana pencere → main | "minimize" / "toggleMaximize" / "close" / "getState" |
 | `ct:win-state` | main → ana pencere | { maximized } |
 | `ct:viewer-pin` | izleme penceresi → main | bool (her zaman üstte). Sadece `viewer.html` pencerelerinden kabul edilir |
+| `ct:ducking` | ana pencere → main (invoke) | 'get' / 'fix' / 'undo' / 'open' → { supported, value, error? } (Windows'un diğer sesleri kısma ayarı, `electron/ducking.js`) |
 
 ---
 
@@ -213,6 +214,14 @@ window.ctWidget = {
   açılır ve pencere kapanınca bırakılır. Durumda `peers[].viewing` = pencere açık mı.
 
 ---
+
+### 6e. Ses ayarları (Claude, G07 sonrası)
+- Ses gönderimi en çok 64 kbps (`VOICE_BITRATE`), Opus FEC Chromium'da varsayılan açık.
+- "Kulaklık kullanıyorum" (`#ct-headset`, `localStorage countertalk:kulaklik`): yankı engelleme kapanır; odadayken
+  değişirse mikrofon `replaceTrack` ile bağlantı kopmadan yenilenir (aynı MediaStream, kimlik değişmez).
+- Masaüstünde `#ct-duck` satırı: Windows `HKCU\Software\Microsoft\Multimedia\Audio\UserDuckingPreference`
+  3 değilse görünür; "Düzelt" 3 yazar (önceki değer `ayarlar.json` → `duckingPrev`), "Geri al" eski hâline döndürür.
+- main.js: `--disable-features=WebRtcAllowInputVolumeAdjustment` (Chromium Windows mikrofon seviyesini oynatmasın).
 
 ### 6d. Tepsi, ayarlar, kısayollar (G07)
 - `electron/settings.js` → `userData/ayarlar.json` (bkz. G07 görev dosyası). Ek anahtar: `trayHintShown`.

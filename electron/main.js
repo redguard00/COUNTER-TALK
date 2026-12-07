@@ -9,6 +9,7 @@ const {
 const settings = require('./settings');
 const { createTray, applyLoginItem } = require('./tray');
 const { registerHotkeys } = require('./hotkeys');
+const ducking = require('./ducking');
 const { initUpdater } = require('./updater');
 const fs = require('fs');
 const path = require('path');
@@ -30,6 +31,10 @@ const SPLASH_MAX_MS = 7000;   // ne olursa olsun açılış en geç bu sürede k
 const WIDGET_COMMANDS = new Set(['toggleMute', 'shareThisScreen', 'stopShare', 'openViewer', 'closeViewer']);
 // Uygulama sayfalarının isteyebileceği izinler. Başka site ya da izin: reddedilir.
 const ALLOWED_PERMISSIONS = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write', 'speaker-selection']);
+
+// Chromium sohbet sırasında Windows mikrofon seviyesini kendi kendine oynatmasın
+// (ses bir yükselip bir alçalıyor, cızırtılı geliyordu). Seviyeyi yazılım içi otomatik kazanç ayarlıyor.
+app.commandLine.appendSwitch('disable-features', 'WebRtcAllowInputVolumeAdjustment');
 
 protocol.registerSchemesAsPrivileged([{
   scheme: SCHEME,
@@ -505,6 +510,12 @@ function registerIpc() {
     widgetForced = true;
     setWidgetWanted(true);
     mainWin.hide();
+  });
+
+  ipcMain.handle('ct:ducking', (event, action) => {
+    if (!isFrom(event, mainWin)) return { supported: false };
+    if (!['get', 'fix', 'undo', 'open'].includes(action)) return { supported: false };
+    return ducking.handle(action, settings);
   });
 
   ipcMain.on('ct:viewer-pin', (event, on) => {

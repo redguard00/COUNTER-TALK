@@ -12,6 +12,7 @@
     'wss://broker.hivemq.com:8884/mqtt',
     'wss://test.mosquitto.org:8081/mqtt'
   ];
+  const VOICE_BITRATE = 64000;   // ses (Opus) üst sınırı, bit/sn
   const QUALITY = {
     hafif: { fps: 15, w: 1280, h: 720, bitrate: 1200000, hint: 'detail' },
     dengeli: { fps: 30, w: 1280, h: 720, bitrate: 2500000, hint: 'motion' },
@@ -117,6 +118,13 @@
 .ct-meter{display:block;height:5px;margin-top:7px;border-radius:999px;background:var(--ct-well);overflow:hidden}
 .ct-meter-fill{display:block;height:100%;width:0;border-radius:inherit;background:var(--ct-up);transition:width .1s linear}
 .ct-controls{display:grid;grid-template-columns:1fr;gap:8px}
+.ct-check{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:14px;background:var(--ct-well);cursor:pointer;font-size:13px;color:var(--ct-text)}
+.ct-check input{margin:2px 0 0;width:16px;height:16px;accent-color:var(--ct-up);flex:none;cursor:pointer}
+.ct-check span{display:flex;flex-direction:column;gap:2px}
+.ct-check small{color:var(--ct-muted);font-size:11.5px;line-height:1.35}
+.ct-duck{display:flex;flex-direction:column;gap:8px;padding:11px 12px;border-radius:16px;background:var(--ct-warn-soft);color:var(--ct-warn);font-size:12.5px;font-weight:600;line-height:1.4}
+.ct-duck.is-fixed{background:var(--ct-up-soft);color:var(--ct-up)}
+.ct-duck-actions{display:flex;gap:6px;flex-wrap:wrap}
 .ct-unlock{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 12px;border-radius:16px;background:var(--ct-warn-soft);color:var(--ct-warn);font-size:12.5px;font-weight:600}
 .ct-warning{margin:14px 0 0;padding:11px 13px;border-radius:14px;background:var(--ct-down-soft);color:var(--ct-down);font-size:12.5px;font-weight:600;line-height:1.5}
 .ct-side .ct-warning{margin:0}
@@ -659,6 +667,20 @@
                 <button class="ct-btn ct-btn-danger" id="ct-leave" type="button">Odadan ayrıl</button>
               </div>
 
+              <label class="ct-check" for="ct-headset">
+                <input type="checkbox" id="ct-headset">
+                <span><strong>Kulaklık kullanıyorum</strong><small>Yankı engellemeyi kapatır: ses daha temiz, cızırtı azalır. Hoparlör kullanıyorsan kapalı bırak.</small></span>
+              </label>
+
+              <div class="ct-duck" id="ct-duck" hidden>
+                <span id="ct-duck-text"></span>
+                <div class="ct-duck-actions">
+                  <button class="ct-btn ct-btn-mini" id="ct-duck-fix" type="button">Düzelt</button>
+                  <button class="ct-btn ct-btn-mini ct-btn-ghost" id="ct-duck-undo" type="button" hidden>Geri al</button>
+                  <button class="ct-btn ct-btn-mini ct-btn-ghost" id="ct-duck-open" type="button">Windows ses ayarı</button>
+                </div>
+              </div>
+
               <div class="ct-unlock" id="ct-audio-unlock" hidden>
                 <span>Tarayıcı sesi engellediyse etkinleştir.</span>
                 <button class="ct-btn ct-btn-mini ct-btn-ghost" id="ct-unlock-audio" type="button">Sesi etkinleştir</button>
@@ -749,6 +771,12 @@
     els.share = $('#ct-share', root);
     els.shareLabel = $('#ct-share-label', root);
     els.quality = $('#ct-quality', root);
+    els.headset = $('#ct-headset', root);
+    els.duck = $('#ct-duck', root);
+    els.duckText = $('#ct-duck-text', root);
+    els.duckFix = $('#ct-duck-fix', root);
+    els.duckUndo = $('#ct-duck-undo', root);
+    els.duckOpen = $('#ct-duck-open', root);
     els.uplink = $('#ct-uplink', root);
     els.net = $('#ct-net', root);
     els.netRoom = $('#ct-net-room', root);
@@ -1217,6 +1245,8 @@
       if (!params.encodings || !params.encodings.length) params.encodings = [{}];
       params.encodings[0].priority = 'high';
       params.encodings[0].networkPriority = 'high';
+      // Varsayılan ~32 kbps; oyun gürültüsü ve küçük kayıplarda cızırtı yapıyordu.
+      params.encodings[0].maxBitrate = VOICE_BITRATE;
       sender.setParameters(params).catch(() => {});
     } catch (err) {}
   }
@@ -2271,14 +2301,7 @@
         throw new Error('Bu tarayıcı mikrofon erişimine izin vermiyor. HTTPS veya localhost kullan.');
       }
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        },
-        video: false
-      });
+      const stream = await navigator.mediaDevices.getUserMedia(micConstraints());
 
       await loadIceServers();
 
@@ -2310,6 +2333,7 @@
 
       updateURL();
       startMeter(stream);
+      refreshDucking();
       setupBroadcast();
       startClock();
       startPresence();
@@ -2351,6 +2375,106 @@
       state.connecting = false;
       setJoinBusy(false);
     }
+  }
+
+  /* ---------- mikrofon ayarları: kulaklık modu ---------- */
+  // Kulaklıkta yankı olmaz; yankı engelleme kapalıyken ses daha temiz gelir ve Windows
+  // mikrofonu "görüşme" saymadığı için oyun sesini kısmaz (çoğu bilgisayarda).
+
+  function headsetMode() {
+    return storageGet('countertalk:kulaklik') === '1';
+  }
+
+  function micConstraints() {
+    const headset = headsetMode();
+    return {
+      audio: {
+        echoCancellation: !headset,
+        noiseSuppression: true,
+        autoGainControl: true,
+        channelCount: 1
+      },
+      video: false
+    };
+  }
+
+  // Odadayken ayar değişirse mikrofonu yeni ayarla yeniden aç; bağlantılar kopmadan
+  // (replaceTrack) yeni ses gönderilir. Aynı MediaStream nesnesi kalır, kimliği değişmez.
+  async function applyMicSettings() {
+    if (!state.joined || !state.localStream || state.micSwitching) return;
+    state.micSwitching = true;
+    try {
+      const fresh = await navigator.mediaDevices.getUserMedia(micConstraints());
+      const newTrack = fresh.getAudioTracks()[0];
+      const oldTrack = state.localStream.getAudioTracks()[0];
+      if (!newTrack) return;
+      if (!state.joined || !state.localStream) { newTrack.stop(); return; }
+      newTrack.enabled = !state.muted;
+
+      const jobs = [];
+      state.peers.forEach((peer) => {
+        if (!peer.pc) return;
+        peer.pc.getSenders().forEach((sender) => {
+          if (sender.track && sender.track === oldTrack) jobs.push(sender.replaceTrack(newTrack).catch(() => {}));
+        });
+      });
+      await Promise.all(jobs);
+
+      if (oldTrack) {
+        state.localStream.removeTrack(oldTrack);
+        try { oldTrack.stop(); } catch (err) {}
+      }
+      state.localStream.addTrack(newTrack);
+      startMeter(state.localStream);
+    } catch (err) {
+      showWarning('Mikrofon yeni ayarla açılamadı: ' + (err && (err.message || err.name) || 'bilinmeyen hata'));
+    } finally {
+      state.micSwitching = false;
+    }
+  }
+
+  function setHeadsetMode(on) {
+    storageSet('countertalk:kulaklik', on ? '1' : '0');
+    if (els.headset) els.headset.checked = !!on;
+    applyMicSettings();
+  }
+
+  /* ---------- Windows'un diğer sesleri kısması (sadece masaüstü uygulaması) ---------- */
+
+  async function refreshDucking() {
+    const app = window.ctApp;
+    if (!els.duck || !app || typeof app.ducking !== 'function') return;
+    let info = null;
+    try { info = await app.ducking('get'); } catch (err) {}
+    if (!info || !info.supported) { els.duck.hidden = true; return; }
+    const off = info.value === 3;
+    els.duck.hidden = off && !state.duckJustFixed;
+    els.duck.classList.toggle('is-fixed', off);
+    if (els.duckText) {
+      els.duckText.textContent = off
+        ? 'Düzeltildi: Windows artık oyun sesini kısmayacak. Hâlâ kısılıyorsa bilgisayarı bir kez yeniden başlat.'
+        : 'Windows, sesli sohbet sırasında oyunun ve diğer programların sesini kısıyor (' + duckingLabel(info.value) + ').';
+    }
+    if (els.duckFix) els.duckFix.hidden = off;
+    if (els.duckUndo) els.duckUndo.hidden = !off;
+  }
+
+  function duckingLabel(v) {
+    if (v === 0) return 'tamamen susturuyor';
+    if (v === 2) return '%50 kısıyor';
+    return '%80 kısıyor';
+  }
+
+  async function duckingAction(action) {
+    const app = window.ctApp;
+    if (!app || typeof app.ducking !== 'function') return;
+    try {
+      const res = await app.ducking(action);
+      if (res && res.error) showWarning('Windows ses ayarı değiştirilemedi: ' + res.error);
+    } catch (err) {}
+    state.duckJustFixed = action === 'fix';
+    if (action === 'undo') state.duckJustFixed = false;
+    refreshDucking();
   }
 
   function toggleMute() {
@@ -2751,6 +2875,13 @@
     }
     if (els.mute) els.mute.addEventListener('click', toggleMute);
     if (els.share) els.share.addEventListener('click', () => { if (state.screen) stopShare(); else startShare(); });
+    if (els.headset) {
+      els.headset.checked = headsetMode();
+      els.headset.addEventListener('change', () => setHeadsetMode(els.headset.checked));
+    }
+    if (els.duckFix) els.duckFix.addEventListener('click', () => duckingAction('fix'));
+    if (els.duckUndo) els.duckUndo.addEventListener('click', () => duckingAction('undo'));
+    if (els.duckOpen) els.duckOpen.addEventListener('click', () => duckingAction('open'));
     if (els.leave) els.leave.addEventListener('click', leaveRoom);
     if (els.unlockAudio) els.unlockAudio.addEventListener('click', unlockAudio);
 

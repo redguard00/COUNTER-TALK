@@ -24,16 +24,20 @@ function initUpdater(getMainWindow) {
   // Güncelleme hazırlanınca
   autoUpdater.on('update-downloaded', (info) => {
     const mainWindow = getMainWindow();
-    if (!mainWindow) return;
+    // Uygulama tepsideyken pencere gizli; iletişim kutusu ona bağlanırsa görünmez. O zaman tek başına aç.
+    const parent = mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() ? mainWindow : null;
 
     // Türkçe diyalog
     const { dialog } = require('electron');
-    dialog.showMessageBox(mainWindow, {
+    const options = {
       type: 'info',
       title: 'Yeni Sürüm',
       message: `Yeni sürüm hazır (${info.version}). Şimdi yeniden başlatılsın mı?`,
-      buttons: ['Evet', 'Hayır']
-    }).then((result) => {
+      buttons: ['Evet', 'Hayır'],
+      defaultId: 0,
+      cancelId: 1
+    };
+    (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options)).then((result) => {
       if (result.response === 0) {
         // Evet'i seçerse
         autoUpdater.quitAndInstall();
