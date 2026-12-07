@@ -20,7 +20,7 @@ Teknik ayrıntılar ve tüm parçaların uyması gereken kurallar: **`docs/KONTR
 | G05 İzleme penceresi arayüzü | ✅ bitti (Haiku yazdı, Claude düzeltti: bekleme ekranında araç çubuğu yoktu, sınıf adı çakışıyordu, ses simgesi ters çalışıyordu) |
 | Ek işler | ✅ uygulama simgesi, çerçevesiz pencere, W (widget modu) düğmesi, kaydırma çubuğu düzeltmesi |
 | Lisans | ✅ `LICENSE` (tüm hakları saklı) + `THIRD_PARTY_NOTICES.md` (ReactHive ve Code And Chill MIT bildirimleri) |
-| G06 İzleme penceresi bağlantısı | ⏳ sırada (Claude) |
+| G06 İzleme penceresi bağlantısı | ✅ bitti (Claude) |
 | G07, G08, G09 | ⏳ ajanlara verilebilir (birbirini beklemez) |
 | G10 | ⏳ v0.1.0'dan sonra (Claude) |
 

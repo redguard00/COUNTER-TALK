@@ -972,7 +972,10 @@
           peer.screenStreamId = data.on ? (data.streamId || null) : null;
           if (!data.on) {
             peer.watching = false;
+            peer.watchingForViewer = false;
             peer.screenAnnounced = false;
+            peer.screenStream = null;
+            detachViewer(peer, 'stopped');
             removeScreen(peer);
           } else if (peer.watching) {
             sendSignal('watch', { on: true }, from);
@@ -1505,9 +1508,10 @@
     retuneAllScreens();
   }
 
-  function setWatching(peerId, on) {
+  function setWatching(peerId, on, forViewer) {
     const peer = state.peers.get(peerId);
     if (!peer) return;
+    if (!forViewer) peer.watchingForViewer = false;
     peer.watching = on;
     sendSignal('watch', { on: on }, peerId);
     if (!on) removeScreen(peer);
@@ -1653,6 +1657,7 @@
           video.webkitEnterFullscreen();
         }
       });
+      makeBtn('Ayrı pencere', () => openViewer(peer.id));
       makeBtn('Görüntü al', () => {
         if (!video.videoWidth) return;
         const canvas = document.createElement('canvas');
@@ -1685,8 +1690,84 @@
       if (result && result.catch) result.catch(() => {});
     } catch (err) {}
 
+    peer.screenStream = stream;
+    attachViewer(peer);
     syncLayout();
     renderParticipants();
+  }
+
+  /* ---------- izleme penceresi (G06): birinin ekranı ayrı pencerede ---------- */
+  // Pencere bu sayfadan (aynı adresten) açılır; görüntü akışı ona doğrudan verilir (ctViewerAttach).
+
+  function viewerTarget(peerId) {
+    return 'ct-viewer-' + String(peerId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  }
+
+  function attachViewer(peer) {
+    const win = peer.viewerWin;
+    if (!win || win.closed || !peer.screenStream) return;
+    let tries = 0;
+    const tryAttach = () => {
+      if (peer.viewerWin !== win || win.closed || !peer.screenStream) return;
+      let attach = null;
+      try { attach = win.ctViewerAttach; } catch (err) {}
+      if (typeof attach === 'function') {
+        try { attach({ stream: peer.screenStream, name: peer.name, hue: nameHue(peer.name) }); } catch (err) {}
+        return;
+      }
+      if (++tries < 60) setTimeout(tryAttach, 100);   // pencere daha yükleniyor
+    };
+    tryAttach();
+  }
+
+  function detachViewer(peer, reason) {
+    const win = peer.viewerWin;
+    if (!win || win.closed) return;
+    try { if (typeof win.ctViewerDetach === 'function') win.ctViewerDetach(reason || ''); } catch (err) {}
+  }
+
+  function openViewer(peerId) {
+    const peer = state.peers.get(peerId);
+    if (!peer || !peer.screenStreamId) return;
+    if (peer.viewerWin && !peer.viewerWin.closed) {
+      try { peer.viewerWin.focus(); } catch (err) {}
+      return;
+    }
+    const win = window.open('viewer.html?peer=' + encodeURIComponent(peerId), viewerTarget(peerId), 'width=960,height=560');
+    if (!win) {
+      showWarning('İzleme penceresi açılamadı. Tarayıcı açılır pencereyi engellemiş olabilir.');
+      return;
+    }
+    peer.viewerWin = win;
+    peer.viewing = true;
+    if (!peer.watching) {
+      peer.watchingForViewer = true;
+      setWatching(peerId, true, true);
+    }
+    attachViewer(peer);
+
+    // Pencere kapanınca (kullanıcı kapattı ya da paylaşım bitti) temizle.
+    clearInterval(peer.viewerPoll);
+    peer.viewerPoll = setInterval(() => {
+      if (!win.closed && peer.viewerWin === win) return;
+      clearInterval(peer.viewerPoll);
+      if (peer.viewerWin !== win) return;
+      peer.viewerWin = null;
+      peer.viewing = false;
+      // İzlemeyi sadece bu pencere için başlattıysak, ana penceredeki görüntüyü de bırak.
+      if (peer.watchingForViewer && state.peers.get(peer.id) === peer && peer.watching) {
+        peer.watchingForViewer = false;
+        setWatching(peer.id, false, true);
+      }
+      renderParticipants();
+    }, 500);
+    renderParticipants();
+  }
+
+  function closeViewer(peerId) {
+    const peer = state.peers.get(peerId);
+    if (!peer || !peer.viewerWin) return;
+    try { peer.viewerWin.close(); } catch (err) {}
   }
 
   function watcherCount() {
@@ -1743,6 +1824,9 @@
     }
 
     removeScreen(peer);
+    peer.screenStream = null;
+    detachViewer(peer, 'left');
+    clearInterval(peer.viewerPoll);
     if (peer.announced) addSystemMsg(peer.name + ' ayrıldı');
     if (peer.dc) { try { peer.dc.close(); } catch (err) {} }
 
@@ -2810,9 +2894,8 @@
       const peer = state.peers.get(peerId);
       if (peer && peer.screenStreamId) setWatching(peerId, !!on);
     },
-    // İzleme penceresi G06'da bağlanacak. Şimdilik ana pencerede izlemeye başlar.
-    openViewer(peerId) { CounterTalk.watch(peerId, true); },
-    closeViewer(peerId) { CounterTalk.watch(peerId, false); },
+    openViewer(peerId) { openViewer(peerId); },
+    closeViewer(peerId) { closeViewer(peerId); },
     leave() { leaveRoom(); }
   };
 

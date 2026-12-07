@@ -40,6 +40,7 @@ let widgetWanted = true;      // kullanıcı widget'ı gizlemediyse true
 let widgetExpanded = false;
 let widgetForced = false;     // "W" modu: odada olmasan da widget görünür, ana pencere gizli
 let pendingDisplayId = null;  // sıradaki ekran paylaşımında verilecek monitör
+const viewerWindows = new Set(); // açık izleme pencereleri (BrowserWindow kimlikleri)
 let quitting = false;
 let splashShownAt = 0;        // açılış sahnesinin ekrana geldiği an (süre buradan sayılır)
 let onSplashShown = null;
@@ -248,7 +249,7 @@ function createMainWindow() {
           autoHideMenuBar: true,
           title: 'Counter Talk — izleme',
           icon: ICON_PATH,
-          webPreferences: secureWebPreferences(null)
+          webPreferences: secureWebPreferences('preload-viewer.js')
         }
       };
     }
@@ -256,6 +257,14 @@ function createMainWindow() {
   });
 
   win.on('blur', () => { mainBlurredAt = Date.now(); });
+  // İzleme pencereleri: kimliklerini tut (sadece onlar "her zaman üstte" isteyebilir).
+  win.webContents.on('did-create-window', (child, details) => {
+    if (!isAppUrl(details.url) || new URL(details.url).pathname !== '/viewer.html') return;
+    viewerWindows.add(child.id);
+    lockNavigation(child);
+    const id = child.id;
+    child.on('closed', () => viewerWindows.delete(id));
+  });
   const sendWinState = () => {
     if (!win.isDestroyed()) win.webContents.send('ct:win-state', { maximized: win.isMaximized() });
   };
@@ -434,6 +443,12 @@ function registerIpc() {
     widgetForced = true;
     syncWidgetVisibility();
     mainWin.hide();
+  });
+
+  ipcMain.on('ct:viewer-pin', (event, on) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || !viewerWindows.has(win.id)) return;
+    win.setAlwaysOnTop(!!on, 'screen-saver');
   });
 
   ipcMain.on('ct:win', (event, action) => {

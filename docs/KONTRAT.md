@@ -180,6 +180,7 @@ window.ctWidget = {
 | `ct:widget-mode` | ana pencere → main | — |
 | `ct:win` | ana pencere → main | "minimize" / "toggleMaximize" / "close" / "getState" |
 | `ct:win-state` | main → ana pencere | { maximized } |
+| `ct:viewer-pin` | izleme penceresi → main | bool (her zaman üstte). Sadece `viewer.html` pencerelerinden kabul edilir |
 
 ---
 
@@ -203,9 +204,13 @@ window.ctWidget = {
   (varsayılan 960×560, en az 320×180) ve çerçevesiz/yeniden boyutlanabilir ayarlarını verir.
 - `viewer.html` içinde mutlaka bulunur:
   - `<video id="ct-viewer-video" autoplay playsinline muted>`
-  - `window.ctViewerAttach = function ({ stream, name }) { … }` — ana pencere görüntü akışını bununla verir.
+  - `window.ctViewerAttach = function ({ stream, name, hue }) { … }` — ana pencere görüntü akışını bununla verir
+    (pencere yüklenene kadar ana pencere 100 ms'de bir dener, en çok 6 sn; paylaşım yeniden başlarsa tekrar çağırır).
   - `window.ctViewerDetach = function (reason) { … }` — paylaşım bitince ana pencere çağırır.
-- Düğmeler: sesi aç/kapat, **her zaman üstte** aç/kapat (`window.ctViewerPin(bool)` main tarafından sağlanır), tam ekran, kapat.
+- Düğmeler: sesi aç/kapat, **her zaman üstte** aç/kapat (`window.ctViewerPin(bool)`, `electron/preload-viewer.js`), tam ekran, kapat.
+- Açan taraf (G06): `CounterTalk.openViewer(peerId)` / `closeViewer(peerId)`, ana penceredeki ekran kutusunda
+  **"Ayrı pencere"** düğmesi, widget'ta paylaşan avatara tıklama. Kişi o an izlenmiyorsa izleme sadece pencere için
+  açılır ve pencere kapanınca bırakılır. Durumda `peers[].viewing` = pencere açık mı.
 
 ---
 
