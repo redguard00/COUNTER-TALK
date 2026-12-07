@@ -14,6 +14,8 @@ const SCHEME = 'app';
 const HOST = 'countertalk';
 const ORIGIN = SCHEME + '://' + HOST;
 const WEB_ROOT = path.join(__dirname, '..', 'web');
+// Pencere ve görev çubuğu simgesi (Windows'ta .ico daha keskin görünür).
+const ICON_PATH = path.join(__dirname, '..', 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 const IS_DEV = !app.isPackaged;
 
 const WIDGET_SIZE = { width: 460, compact: 76, expanded: 196 };
@@ -36,6 +38,7 @@ let widgetWin = null;
 let lastState = null;
 let widgetWanted = true;      // kullanıcı widget'ı gizlemediyse true
 let widgetExpanded = false;
+let widgetForced = false;     // "W" modu: odada olmasan da widget görünür, ana pencere gizli
 let pendingDisplayId = null;  // sıradaki ekran paylaşımında verilecek monitör
 let quitting = false;
 
@@ -193,6 +196,7 @@ function createSplash() {
     show: false,
     center: true,
     backgroundColor: '#000000',
+    icon: ICON_PATH,
     webPreferences: secureWebPreferences(null)
   });
   lockNavigation(win);
@@ -209,8 +213,11 @@ function createMainWindow() {
     minHeight: 600,
     show: false,
     title: 'Counter Talk',
+    icon: ICON_PATH,
     backgroundColor: '#efefed',
     autoHideMenuBar: true,
+    // Windows'un başlık çubuğu yok; sürükleme ve pencere düğmeleri sayfanın üst şeridinde.
+    frame: false,
     webPreferences: Object.assign(secureWebPreferences('preload-main.js'), {
       // Oyun oynarken pencere arka planda/küçültülmüşken zamanlayıcılar yavaşlamasın
       // (bağlantı yoklaması, ses ölçümü, yeniden bağlanma hep zamanlayıcıyla çalışıyor).
@@ -234,6 +241,7 @@ function createMainWindow() {
           backgroundColor: '#000000',
           autoHideMenuBar: true,
           title: 'Counter Talk — izleme',
+          icon: ICON_PATH,
           webPreferences: secureWebPreferences(null)
         }
       };
@@ -242,6 +250,12 @@ function createMainWindow() {
   });
 
   win.on('blur', () => { mainBlurredAt = Date.now(); });
+  const sendWinState = () => {
+    if (!win.isDestroyed()) win.webContents.send('ct:win-state', { maximized: win.isMaximized() });
+  };
+  win.on('maximize', sendWinState);
+  win.on('unmaximize', sendWinState);
+  win.on('restore', sendWinState);
   win.on('close', () => { quitting = true; });
   win.on('closed', () => {
     mainWin = null;
@@ -312,7 +326,7 @@ function createWidget() {
 // böylece oyun penceresi öne gelmiş olarak kalır.
 function syncWidgetVisibility() {
   if (!alive(widgetWin)) return;
-  const shouldShow = widgetWanted && !!(lastState && lastState.joined);
+  const shouldShow = widgetWanted && (widgetForced || !!(lastState && lastState.joined));
   if (shouldShow && !widgetWin.isVisible()) {
     widgetWin.showInactive();
     widgetWin.setAlwaysOnTop(true, 'screen-saver');
@@ -334,6 +348,10 @@ function setWidgetExpanded(expanded) {
 // çubuğunda yanıp söner). Kısa süreliğine "her zaman üstte" yapıp bırakmak bunu aşar.
 function showMain() {
   if (!alive(mainWin)) return;
+  if (widgetForced) {
+    widgetForced = false;
+    syncWidgetVisibility();
+  }
   if (mainWin.isMinimized()) mainWin.restore();
   mainWin.show();
   mainWin.setAlwaysOnTop(true);
@@ -398,8 +416,28 @@ function registerIpc() {
 
   ipcMain.on('ct:widget-hide', (event) => {
     if (!isFrom(event, widgetWin)) return;
+    // Ana pencere de gizliyken widget'ı kapatmak uygulamayı görünmez yapar; ana pencereyi geri getir.
+    if (alive(mainWin) && !mainWin.isVisible()) { showMain(); return; }
     widgetWanted = false;
     syncWidgetVisibility();
+  });
+
+  ipcMain.on('ct:widget-mode', (event) => {
+    if (!isFrom(event, mainWin) || !alive(widgetWin)) return;
+    widgetWanted = true;
+    widgetForced = true;
+    syncWidgetVisibility();
+    mainWin.hide();
+  });
+
+  ipcMain.on('ct:win', (event, action) => {
+    if (!isFrom(event, mainWin)) return;
+    if (action === 'minimize') mainWin.minimize();
+    else if (action === 'toggleMaximize') {
+      if (mainWin.isMaximized()) mainWin.unmaximize();
+      else mainWin.maximize();
+    } else if (action === 'close') mainWin.close();
+    else if (action === 'getState') event.sender.send('ct:win-state', { maximized: mainWin.isMaximized() });
   });
 
   ipcMain.on('ct:show-main', (event) => {

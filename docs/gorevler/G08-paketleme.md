@@ -8,7 +8,6 @@
 
 ## Dokunabileceğin dosyalar
 - `package.json` (sadece: `scripts`, `build` bölümü, `devDependencies`/`dependencies` eklemeleri, `version`, `productName`, `repository`)
-- `build/icon.ico`, `build/icon.png` (oluştur)
 - `.github/workflows/release.yml` (oluştur)
 - `electron/updater.js` (oluştur)
 - **`electron/main.js` ve `web/` klasörüne dokunma.**
@@ -23,9 +22,8 @@
    - Çıktı adı: `CounterTalk-Setup-${version}.exe`
    - `publish: { provider: "github" }`
 3. `scripts`: `"dist": "electron-builder --win --publish never"`, `"release": "electron-builder --win --publish always"`.
-4. **İkon:** beyaz zemin üstüne siyah yuvarlatılmış kare içinde nişangah (web/index.html'deki `brand-mark` SVG'si). 256×256 PNG üret,
-   aynı görselden çok boyutlu `.ico` (16, 24, 32, 48, 64, 128, 256) yap. Üretmek için küçük bir Node betiği kullanabilirsin
-   (`build/ikon-uret.js`); betik de depoya girsin.
+4. **İkon: HAZIR, dokunma.** `build/icon.ico` (16–256 px), `build/icon.png` (1024 px) ve üreten betik `build/ikon-uret.py`
+   Claude tarafından eklendi. `package.json` `build` bölümünde `win.icon: "build/icon.ico"` olarak kullan; yeni ikon üretme.
 5. **`.github/workflows/release.yml`:** `v*` etiketi gelince `windows-latest` üzerinde: checkout → Node LTS → `npm ci` →
    `npm run release` (`GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}`). İzin: `contents: write`.
 6. **`electron/updater.js`:** `module.exports = { initUpdater(getMainWindow) }`

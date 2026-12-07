@@ -125,9 +125,17 @@ window.ctApp = {
   publishState(state),     // ana pencere durumu yayınlar → main.js → widget
   onCommand(fn),           // widget'tan gelen komutlar: fn(command)
   setWidgetVisible(bool),
+  enterWidgetMode(),       // "W" düğmesi: ana pencere gizlenir, sadece widget kalır
+  windowControl(action),   // çerçevesiz pencere: "minimize" | "toggleMaximize" | "close"
+  onWindowState(fn),       // fn({ maximized })
   platform: "win32"
 };
 ```
+
+Ana pencere **çerçevesizdir** (Windows başlık çubuğu yok). Sürükleme alanı sayfanın üst şerididir
+(`.topbar`, sadece `<html class="is-app">` iken); pencere düğmeleri ve W düğmesi `web/uygulama.js` ile bağlanır.
+**Widget modu:** W'ye basınca ana pencere gizlenir, widget odada olmasan da görünür. Widget'taki
+"ana pencere" düğmesi ana pencereyi geri getirir ve widget modundan çıkar.
 
 `modul_sesli_sohbet.js`, `window.ctApp` varsa `CounterTalk.subscribe` ile durumu `publishState`'e aktarır ve
 `onCommand` ile gelen komutları uygular (G02).
@@ -169,6 +177,9 @@ window.ctWidget = {
 | `ct:widget-hide` | widget → main | — |
 | `ct:show-main` | widget → main | — |
 | `ct:widget-visible` | ana pencere → main | bool |
+| `ct:widget-mode` | ana pencere → main | — |
+| `ct:win` | ana pencere → main | "minimize" / "toggleMaximize" / "close" / "getState" |
+| `ct:win-state` | main → ana pencere | { maximized } |
 
 ---
 

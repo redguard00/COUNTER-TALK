@@ -163,3 +163,27 @@ body.ct-room-open .hero > h1,
 body.ct-room-open .hero > .lead{display:none}
 body.ct-room-open .site-footer{display:none}
 body.ct-room-open #modul-sesli-sohbet .ct-shell{margin-top:0}
+
+/* =========================================================================
+   Masaüstü uygulaması (çerçevesiz pencere). Sadece <html class="is-app"> iken.
+   ========================================================================= */
+.app-ctl{display:flex;align-items:center;gap:8px}
+.is-app .topbar{-webkit-app-region:drag;user-select:none;margin:-8px -6px 0;padding:8px 6px 12px}
+.is-app .topbar button,.is-app .topbar a,.is-app .topbar input,.is-app .topbar select,.is-app .topbar .swatches{-webkit-app-region:no-drag}
+.is-app .badge{display:none}
+
+.w-btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px 0 10px;border:0;border-radius:999px;background:var(--ct-pill);color:var(--ct-on-pill);font:inherit;font-size:13px;font-weight:700;letter-spacing:.01em;cursor:pointer;box-shadow:var(--ct-shadow);transition:transform .15s,background-color .2s}
+.w-btn svg{width:20px;height:20px}
+.w-btn:hover{background:color-mix(in srgb,var(--ct-pill) 86%,var(--ct-primary))}
+.w-btn:active{transform:translateY(1px)}
+
+.win-ctl{display:flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:var(--ct-glass);box-shadow:inset 0 0 0 1px var(--ct-rim),var(--ct-shadow);backdrop-filter:blur(12px)}
+.win-btn{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ct-muted);cursor:pointer;transition:background-color .15s,color .15s}
+.win-btn svg{width:16px;height:16px}
+.win-btn:hover{background:var(--ct-well);color:var(--ct-text)}
+.win-close:hover{background:var(--ct-down);color:#fff}
+.win-btn .i-restore{display:none}
+.is-maximized .win-btn .i-restore{display:block}
+.is-maximized .win-btn .i-max{display:none}
+
+@media (max-width:900px){.w-btn span{display:none}.w-btn{padding:0 9px}}
