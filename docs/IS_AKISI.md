@@ -16,7 +16,8 @@ Teknik ayrıntılar ve tüm parçaların uyması gereken kurallar: **`docs/KONTR
 | G01 Electron iskeleti | ✅ bitti (Claude). Geçici `web/widget.html` var; G03 bunu tamamen değiştirecek |
 | G02 Çekirdek köprüsü | ✅ bitti (Claude) |
 | G03 Widget | ✅ bitti (Haiku yazdı, Claude düzeltti: fonksiyon çağrılmıyordu, tıklama dinleyicileri katlanıyordu) |
-| G04, G05, G07, G08, G09 | ⏳ ajanlara verilebilir (birbirini beklemez) |
+| G04 Açılış sahnesi | ✅ bitti (Haiku yazdı, Claude düzeltti: shader metni bozuktu, yazı tipi yanlış yerden okunuyordu, otomatik geçiş görünmüyordu) |
+| G05, G07, G08, G09 | ⏳ ajanlara verilebilir (birbirini beklemez) |
 | G06 | ⏳ G05'ten sonra (Claude) |
 | G10 | ⏳ v0.1.0'dan sonra (Claude) |
 
@@ -79,7 +80,7 @@ tarayıcıda denenebilecek şekilde tarif edildi.
 1. Yeni bir dal aç: `git checkout -b g03-widget` (her görev kendi dalında; bozulursa ana kod etkilenmez).
 2. Ajana (Cline vb.) **yeni bir sohbet** aç ve şunu yapıştır (görev numarasını değiştir):
 
-   > Counter Talk projesinde çalışıyorsun. Önce `docs/KONTRAT.md` ve `docs/gorevler/G04-acilis.md`
+   > Counter Talk projesinde çalışıyorsun. Önce `docs/KONTRAT.md` ve `docs/gorevler/G05-izleme-arayuz.md`
    > dosyalarını baştan sona oku. Sadece görev dosyasında "Dokunabileceğin dosyalar" altında yazan
    > dosyaları oluştur veya değiştir; başka hiçbir dosyaya dokunma. KONTRAT'a uymayan bir şey gerekirse
    > dur ve bana sor. Kabul kriterlerini gerçekten test et: sayfayı tarayıcıda aç (`npm run web` →

@@ -19,8 +19,8 @@ const ICON_PATH = path.join(__dirname, '..', 'build', process.platform === 'win3
 const IS_DEV = !app.isPackaged;
 
 const WIDGET_SIZE = { width: 460, compact: 76, expanded: 196 };
-const SPLASH_MIN_MS = 1800;
-const SPLASH_MAX_MS = 6000;
+const SPLASH_MIN_MS = 2800;   // açılıştaki ışık geçişi (2,6 sn) bitsin
+const SPLASH_MAX_MS = 7000;   // ne olursa olsun açılış en geç bu sürede kapanır
 
 // Widget'tan gelebilecek komutlar (KONTRAT §5c). Listede olmayan her şey yok sayılır.
 const WIDGET_COMMANDS = new Set(['toggleMute', 'shareThisScreen', 'stopShare', 'openViewer', 'closeViewer']);
@@ -41,6 +41,8 @@ let widgetExpanded = false;
 let widgetForced = false;     // "W" modu: odada olmasan da widget görünür, ana pencere gizli
 let pendingDisplayId = null;  // sıradaki ekran paylaşımında verilecek monitör
 let quitting = false;
+let splashShownAt = 0;        // açılış sahnesinin ekrana geldiği an (süre buradan sayılır)
+let onSplashShown = null;
 
 /* ------------------------------------------------------------------ yardımcılar */
 
@@ -200,7 +202,11 @@ function createSplash() {
     webPreferences: secureWebPreferences(null)
   });
   lockNavigation(win);
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    win.show();
+    splashShownAt = Date.now();
+    if (onSplashShown) onSplashShown();
+  });
   win.loadURL(ORIGIN + '/splash.html');
   return win;
 }
@@ -466,7 +472,6 @@ if (!app.requestSingleInstanceLock()) {
     configureSession();
     registerIpc();
 
-    const startedAt = Date.now();
     splashWin = createSplash();
     mainWin = createMainWindow();
     widgetWin = createWidget();
@@ -479,10 +484,17 @@ if (!app.requestSingleInstanceLock()) {
       if (alive(splashWin)) splashWin.destroy();
       splashWin = null;
     };
-    mainWin.once('ready-to-show', () => {
-      const wait = splashWin ? Math.max(0, SPLASH_MIN_MS - (Date.now() - startedAt)) : 0;
-      setTimeout(revealMain, wait);
-    });
+    // Ana pencere hazır olunca: açılış sahnesi ekrandaysa en az SPLASH_MIN_MS göster,
+    // henüz ekrana gelmediyse gelmesini bekle (yavaş bilgisayarlarda efekt yarıda kesilmesin).
+    let mainReady = false;
+    const revealWhenReady = () => {
+      if (!mainReady) return;
+      if (!alive(splashWin)) { revealMain(); return; }
+      if (!splashShownAt) return;
+      setTimeout(revealMain, Math.max(0, SPLASH_MIN_MS - (Date.now() - splashShownAt)));
+    };
+    onSplashShown = revealWhenReady;
+    mainWin.once('ready-to-show', () => { mainReady = true; revealWhenReady(); });
     // Ne olursa olsun açılış en geç SPLASH_MAX_MS sonra kapanır.
     setTimeout(revealMain, SPLASH_MAX_MS);
   });

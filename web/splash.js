@@ -59,7 +59,7 @@ void main() {
   data += delta;
   data.xy += 0.5;
   o = clamp(data, 0.0, 1.0);
-
+}`;
 
 // The lens: the trail is glass over a dark, streaky field of colour.
 const DISPLAY = `${head}
@@ -172,10 +172,8 @@ void main() {
 // Parse hex color to RGB array
 function parseHexColor(h) {
   const v = parseInt(h.replace("#", ""), 16);
-  return [(v >> 16) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
+  return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
 }
-
-}`;
 
 function initFluidType(hostElement, options) {
   if (!hostElement) return;
@@ -317,10 +315,15 @@ function initFluidType(hostElement, options) {
     c.width = canvas.width;
     c.height = canvas.height;
     const g = c.getContext('2d');
-    const cs = getComputedStyle(hostElement.parentElement || hostElement);
-    const family = cs.fontFamily || 'Segoe UI Variable Display,system-ui,sans-serif';
+    // Yazı tipi, harf kalınlığı ve harf aralığı tuvalin kendi CSS'inden okunur (#fx).
+    const cs = getComputedStyle(canvas);
+    const family = cs.fontFamily || "'Segoe UI Variable Display','Segoe UI',sans-serif";
     const weight = cs.fontWeight || '800';
-    function font(px) { g.font = weight + ' ' + px + 'px ' + family; }
+    const track = (parseFloat(cs.letterSpacing) / parseFloat(cs.fontSize)) || 0;
+    function font(px) {
+      g.font = weight + ' ' + px + 'px ' + family;
+      if ('letterSpacing' in g) g.letterSpacing = (track * px) + 'px';
+    }
     const widest = Math.max(...lines.map((_, i) => { font(100); return g.measureText(lines[i]).width; }));
     const size = Math.min((c.width * 0.92 * 100) / Math.max(1, widest), (c.height * 0.86) / (lines.length * 0.86));
     font(size);
@@ -372,6 +375,9 @@ function initFluidType(hostElement, options) {
     const moved = Math.hypot(mouse.x - prevMouse.x, mouse.y - prevMouse.y);
     idle = moved > 0.5 ? 0 : idle + dt;
     let radius = 70 * Math.min(moved / 90, 1);
+    // Açılıştaki kendiliğinden geçiş: kimse fareyi oynatmadığı için fırça hıza göre çok ince kalıyordu.
+    // Bu turda fırça sabit ve belirgin; fareyle oynanınca orijinal davranışa döner.
+    if (intro >= 0 && !pointing) radius = 34;
     if (!seen) radius = 0;
     radius = (radius / Math.max(1, H)) * curr.h;
     const fade = Math.min(Math.max((idle - 0.25) * 2, 0), 1);
