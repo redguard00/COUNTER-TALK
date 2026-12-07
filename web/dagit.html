@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="tr" data-palette="mono" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counter Talk | Dağıtım ve Paylaşım</title>
+<script src="tema.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@500;600;650;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+.doc{width:min(880px,calc(100% - 32px));margin:0 auto;padding:22px 0 60px}
+.doc h1{margin:34px 0 8px;font-size:clamp(30px,5vw,46px);font-weight:650;letter-spacing:-.04em;line-height:1.05}
+.doc h2{margin:0 0 10px;font-size:19px;font-weight:700;letter-spacing:-.01em}
+.doc p,.doc li{color:var(--ct-muted)}
+.doc a{color:var(--ct-text)}
+.doc code,.doc pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.doc code{padding:1px 7px;border-radius:7px;background:var(--ct-well);color:var(--ct-text);font-size:.92em}
+.doc pre{margin:10px 0;padding:14px 16px;overflow:auto;border-radius:16px;background:var(--ct-pill);color:var(--ct-on-pill);font-size:12.5px;line-height:1.55}
+.pane{margin-top:16px;padding:22px;border-radius:22px;background:var(--ct-glass);box-shadow:inset 0 0 0 1px var(--ct-rim),var(--ct-shadow);backdrop-filter:blur(18px)}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:12px}
+.step{padding:14px;border-radius:16px;background:var(--ct-glass-2);box-shadow:inset 0 0 0 1px var(--ct-line);color:var(--ct-muted)}
+.step strong{display:block;margin-bottom:4px;color:var(--ct-text)}
+.tile{color:var(--ct-tile-text)}
+.tile p,.tile li,.tile h2{color:var(--ct-tile-text)}
+.tile-lemon{background:var(--ct-lemon)}
+.tile-mint{background:var(--ct-mint)}
+.note{margin-top:12px;padding:11px 13px;border-radius:14px;background:var(--ct-down-soft);color:var(--ct-down);font-weight:600}
+.back{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:var(--ct-glass-2);box-shadow:inset 0 0 0 1px var(--ct-line-2);color:var(--ct-text);font-weight:650;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="mesh" aria-hidden="true"><i></i><i></i><i></i></div>
+<main class="doc">
+  <a class="back" href="index.html">← Counter Talk</a>
+  <h1>Counter Talk'u arkadaşlarınla paylaş</h1>
+  <p>Site tamamen statiktir: sunucu tarafında kod çalışmaz. Ses ve ekran görüntüsü tarayıcılar arasında doğrudan (P2P) akar; oda buluşması için ücretsiz umumi MQTT sunucusu kullanılır.</p>
+
+  <section class="pane">
+    <h2>En hızlı yol: statik barındırma</h2>
+    <div class="grid">
+      <div class="step"><strong>1. Dosyaları yükle</strong><code>index.html</code>, <code>style.css</code>, <code>tema.js</code> ve <code>modul_sesli_sohbet.js</code> dosyalarını aynı klasörde yükle.</div>
+      <div class="step"><strong>2. HTTPS al</strong>Netlify, Cloudflare Pages, Vercel veya GitHub Pages ücretsiz HTTPS verir. HTTPS zorunludur; mikrofon izni yoksa site çalışmaz.</div>
+      <div class="step"><strong>3. Linki paylaş</strong>Oluşan adresi arkadaşlarına gönder. Hepiniz aynı adreste buluşup aynı oda kodunu girersiniz.</div>
+    </div>
+    <p style="margin-bottom:0">Netlify için en kısa yol: dosyaları sürükleyip <code>app.netlify.com/drop</code> alanına bırakmak. GitHub Pages için dosyaları bir depoya yükleyip <em>Settings → Pages → Deploy from a branch</em> seçeneğini kullanmak.</p>
+    <p class="note">Yeni sürümü yükledikten sonra herkes sayfayı tam yenilesin (Ctrl+F5). Eski sürümü açık kalan kişi yeni sürümdeki odayı göremez.</p>
+  </section>
+
+  <section class="pane tile tile-lemon">
+    <h2>Önemli: ücretsiz TURN sunucusu ekle</h2>
+    <p>Mobil hat, yurt/iş ağı ya da operatörün ortak IP'si (CGNAT) arkasındaki iki kişi birbirine doğrudan bağlanamaz. Bu durumda biri herkesi duyar ama o ikisi birbirini duyamaz. Çözüm, sesi aktaran bir TURN sunucusudur. Cloudflare'in TURN hizmeti her ay 1.000 GB'a kadar ücretsiz. Şifresi gizli kalmalı, bu yüzden araya küçük bir Worker koyuyoruz (o da ücretsiz):</p>
+    <ol>
+      <li><code>dash.cloudflare.com</code> adresinden hesap aç ya da giriş yap.</li>
+      <li>Sol menü: <strong>Realtime → TURN Server → Create</strong>. Çıkan <strong>Turn Token ID</strong> ve <strong>API Token</strong> değerlerini bir yere kaydet (API Token bir kez gösterilir).</li>
+      <li><strong>Workers &amp; Pages → Create → Worker</strong> → "Hello World" ile oluştur → <strong>Deploy</strong> → <strong>Edit code</strong>. Kodun tamamını sil, <code>turn-worker.js</code> dosyasının içeriğini yapıştır → <strong>Deploy</strong>.</li>
+      <li>Worker'ın <strong>Settings → Variables and Secrets</strong> bölümüne üç değer ekle:
+        <ul>
+          <li><code>TURN_KEY_ID</code> = Turn Token ID (Text)</li>
+          <li><code>TURN_KEY_API_TOKEN</code> = API Token (<strong>Secret</strong>)</li>
+          <li><code>ALLOWED_ORIGINS</code> = sitenin adresi, ör. <code>https://senin-siten.netlify.app,http://localhost:8000</code> (Text)</li>
+        </ul>
+      </li>
+      <li>Worker'ın adresini (<code>https://….workers.dev</code>) <code>modul_sesli_sohbet.js</code> içindeki <code>TURN_API</code> alanına yaz.</li>
+    </ol>
+<pre>const TURN_API = 'https://countertalk-turn.KULLANICI.workers.dev';</pre>
+    <p style="margin-bottom:0">Kontrol: Worker adresini tarayıcıda açınca "Bu site için izin yok" yazması normal (güvenlik). Odada her kişinin yanında "doğrudan" ya da "TURN" yazar; kimin aktarıcıdan geçtiğini oradan görürsün.</p>
+  </section>
+
+  <section class="pane">
+    <h2>Davet linki ile odaya doğrudan giriş</h2>
+    <p>Oda içindeki <strong>Davet linki</strong> düğmesi, oda kodunu adres çubuğuna ekler. Arkadaşın linke tıkladığında kod hazır gelir; sadece adını yazıp <strong>Odaya gir</strong> demesi yeterli.</p>
+    <pre>https://senin-siten.netlify.app/?oda=ABC12345</pre>
+  </section>
+
+  <section class="pane">
+    <h2>Yerel test (bilgisayarında)</h2>
+    <p>Dosyaların bulunduğu klasörde terminal açıp şunu çalıştır, sonra <code>http://localhost:8000</code> adresine git.</p>
+    <pre>python -m http.server 8000</pre>
+    <p class="note">Dosyaya çift tıklayarak (<code>file://</code>) açmak mikrofon iznini engeller. Mutlaka <code>localhost</code> veya HTTPS kullan. Telefonla denemek için HTTPS'li bir adrese yükle.</p>
+  </section>
+
+  <section class="pane">
+    <h2>Ekran paylaşımı bozuk görünüyorsa</h2>
+    <ul>
+      <li>Paylaşan kişinin satırında <strong>"işlemci yetmiyor"</strong> yazıyorsa: ekran kalitesini <em>Hafif</em> yap ya da oyunun grafiklerini biraz düşür.</li>
+      <li><strong>"yükleme hızı yetmiyor"</strong> yazıyorsa: "İnternet yükleme hızın" ayarını gerçek hızına göre düşür (speedtest'teki <em>Upload</em> değeri). İzleyen kişi sayısı arttıkça her birine giden kalite düşer.</li>
+      <li>İzleyenin yanında <strong>TURN</strong> yazıyorsa görüntü aktarıcıdan geçiyordur; biraz daha düşük kalite normaldir.</li>
+    </ul>
+  </section>
+
+  <section class="pane tile tile-mint">
+    <h2>Kontrol listesi</h2>
+    <ul style="margin-bottom:0">
+      <li>Adres HTTPS mi?</li>
+      <li>Mikrofon izni verildi mi?</li>
+      <li>Ekran paylaşımı için bilgisayarda Chrome, Edge veya Firefox kullanıyor musun? (Telefonlar ekran paylaşamaz, izleyebilir.)</li>
+      <li>Herkes aynı oda kodunu girdi ve sayfanın en yeni sürümünü açtı mı?</li>
+      <li><code>TURN_API</code> alanına Worker adresi yazıldı mı?</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

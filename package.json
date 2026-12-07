@@ -1,0 +1,17 @@
+{
+  "name": "counter-talk",
+  "productName": "Counter Talk",
+  "version": "0.1.0",
+  "description": "Ücretsiz P2P sesli sohbet ve ekran paylaşımı",
+  "author": "redguard",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "web": "npx --yes http-server web -p 8000 -c-1"
+  },
+  "devDependencies": {
+    "electron": "45.6.1"
+  }
+}

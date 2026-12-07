@@ -1,0 +1,207 @@
+# Counter Talk — Uygulama sözleşmesi (KONTRAT)
+
+Bu dosya, uygulamanın parçalarının birbiriyle **nasıl konuştuğunu** sabitler. Farklı ajanlar farklı
+parçaları yazacağı için herkes buna uyar. **Bu dosyayı değiştirmek gerekiyorsa önce Claude'a sor.**
+
+---
+
+## 1. Hedef
+
+- Windows masaüstü uygulaması (Electron). GitHub Releases'tan `CounterTalk-Setup-x.y.z.exe` indirilip kurulur.
+- Aynı web kodu tarayıcıda da (Netlify) çalışmaya devam eder; uygulama kullanan ve tarayıcı kullanan
+  arkadaşlar **aynı odada** buluşabilir.
+- Ek pencereler: **açılış sahnesi**, **widget** (oyun üstünde küçük şerit), **izleme penceresi** (birinin ekranı).
+
+> **Bilinen sınır:** Widget, oyun **"Tam ekran (pencereli)" / "Fullscreen Windowed"** modundayken oyunun
+> üstünde görünür. Oyun **özel tam ekran (exclusive fullscreen)** modundaysa hiçbir normal pencere üstte
+> görünemez. (Discord'un oyun içi katmanı DirectX'e kanca atarak çalışır; bu projenin kapsamı dışında.)
+> CS2: Ayarlar → Video → Görüntü modu → **Tam ekran pencereli**.
+
+---
+
+## 2. Klasör yapısı
+
+```
+counter-talk/
+├─ web/                      ← tarayıcıda da çalışan her şey (Netlify buraya bakar)
+│  ├─ index.html             ← ana sayfa (mevcut)
+│  ├─ style.css              ← renk paletleri + sayfa (mevcut)
+│  ├─ tema.js                ← tema/palet seçimi (mevcut)
+│  ├─ modul_sesli_sohbet.js  ← sesli sohbet çekirdeği (mevcut) + köprü API (G02)
+│  ├─ dagit.html             ← rehber (mevcut)
+│  ├─ splash.html / splash.js           ← açılış sahnesi (G04)
+│  ├─ widget.html / widget.css / widget.js   ← widget (G03)
+│  ├─ widget-mock.js         ← widget'ı tarayıcıda Electron'suz denemek için sahte veri (G03)
+│  └─ viewer.html / viewer.css / viewer.js   ← izleme penceresi (G05)
+├─ electron/                 ← sadece masaüstü uygulamasında çalışan kod
+│  ├─ main.js                ← pencereler, protokol, IPC yönlendirici (G01)
+│  ├─ preload-main.js        ← ana pencere köprüsü → window.ctApp (G01)
+│  ├─ preload-widget.js      ← widget köprüsü → window.ctWidget (G01)
+│  ├─ tray.js                ← sistem tepsisi menüsü (G07)
+│  ├─ settings.js            ← ayarların diske kaydı (G07)
+│  └─ updater.js             ← otomatik güncelleme (G08)
+├─ build/icon.ico            ← uygulama ikonu (G08)
+├─ turn-worker.js            ← Cloudflare Worker (uygulamaya girmez, Cloudflare'de çalışır)
+├─ docs/                     ← bu belgeler
+├─ .github/workflows/release.yml   ← GitHub'da otomatik derleme (G08)
+└─ package.json              ← (G01 oluşturur, G08 paketleme ayarlarını ekler)
+```
+
+---
+
+## 3. Uygulamanın adresi (origin)
+
+- Uygulama web dosyalarını `app://countertalk/` adresinden yükler (ör. `app://countertalk/index.html`).
+  `file://` kullanılmaz (mikrofon izni, localStorage ve CORS sorunları yüzünden).
+- Cloudflare Worker'daki `ALLOWED_ORIGINS` listesine **`app://countertalk`** eklenmelidir.
+- Tüm pencereler aynı adresten yüklendiği için **localStorage ortaktır** (tema/palet seçimi widget'a da geçer).
+
+---
+
+## 4. Çekirdek köprüsü: `window.CounterTalk` (ana pencerede, G02)
+
+`modul_sesli_sohbet.js` sayfaya şu nesneyi koyar. Tarayıcıda da vardır; widget olmasa da zararsızdır.
+
+```js
+window.CounterTalk = {
+  version: 1,
+  getState(),            // → State (aşağıda)
+  subscribe(fn),         // fn(State) değişiklikte çağrılır (en fazla saniyede 10 kez). Dönüş: abonelikten çık fonksiyonu
+  toggleMute(),
+  setMuted(bool),
+  startShare(),          // ekran paylaşımını başlatır (uygulamada hangi ekranın seçileceğine main.js karar verir)
+  stopShare(),
+  watch(peerId, on),     // birinin ekranını izlemeye başla / bırak
+  openViewer(peerId),    // o kişinin ekranını ayrı İZLEME PENCERESİNDE aç (gerekirse önce watch eder)
+  closeViewer(peerId),
+  leave()
+};
+```
+
+### State (durum) yapısı
+
+```js
+{
+  v: 1,
+  joined: true,                  // odada mı?
+  room: "ABC12345",
+  net: "ok",                     // "idle" | "ok" | "warn"   (sinyal sunucusu durumu)
+  me: {
+    id: "…", name: "Ayse", hue: 210,
+    muted: false,
+    speaking: 0.0,               // 0..1 ses seviyesi
+    sharing: false               // ekranımı paylaşıyor muyum?
+  },
+  peers: [
+    {
+      id: "…", name: "Burak", hue: 34,
+      muted: false,
+      speaking: 0.0,             // 0..1 (karşı tarafın sesinden ölçülür)
+      conn: "connected",         // "connecting" | "connected" | "reconnecting" | "failed"
+      route: "doğrudan",         // "doğrudan" | "TURN" | ""
+      rtt: 42,                   // ms veya null
+      sharing: true,             // ekran paylaşıyor mu?
+      viewing: false             // ben onun ekranını izleme penceresinde açtım mı?
+    }
+  ]
+}
+```
+
+`hue`: isimden üretilen 0–359 arası renk tonu (avatar rengi). Avatar arka planı:
+`hsl(hue 62% 88%)`, yazı rengi: `hsl(hue 45% 24%)` (koyu temada `hsl(hue 32% 28%)` / `hsl(hue 80% 88%)`).
+
+---
+
+## 5. Electron köprüleri (preload)
+
+Güvenlik: tüm pencerelerde `contextIsolation: true`, `nodeIntegration: false`. Sayfalar Node'a erişemez;
+sadece aşağıdaki küçük API'leri görür.
+
+### 5a. Ana pencere: `window.ctApp` (preload-main.js)
+
+```js
+window.ctApp = {
+  isApp: true,
+  publishState(state),     // ana pencere durumu yayınlar → main.js → widget
+  onCommand(fn),           // widget'tan gelen komutlar: fn(command)
+  setWidgetVisible(bool),
+  platform: "win32"
+};
+```
+
+`modul_sesli_sohbet.js`, `window.ctApp` varsa `CounterTalk.subscribe` ile durumu `publishState`'e aktarır ve
+`onCommand` ile gelen komutları uygular (G02).
+
+### 5b. Widget: `window.ctWidget` (preload-widget.js)
+
+```js
+window.ctWidget = {
+  onState(fn),             // fn(State) — ana pencereden gelen son durum
+  command(cmd),            // komut gönder (aşağıdaki liste)
+  setExpanded(bool),       // widget'ı genişlet/daralt (main.js pencere boyunu ayarlar)
+  showMain(),              // ana pencereyi öne getir
+  hide()                   // widget'ı gizle (tepsiden tekrar açılır)
+};
+```
+
+### 5c. Komut listesi (widget → ana pencere)
+
+| Komut | Anlamı |
+|---|---|
+| `{ type: "toggleMute" }` | mikrofonu aç/kapat |
+| `{ type: "shareThisScreen" }` | widget hangi monitördeyse **o monitörü** paylaş |
+| `{ type: "stopShare" }` | paylaşımı durdur |
+| `{ type: "openViewer", peerId }` | o kişinin ekranını izleme penceresinde aç |
+| `{ type: "closeViewer", peerId }` | izleme penceresini kapat |
+
+`shareThisScreen` akışı: widget komutu gönderir → `main.js` widget'ın bulunduğu monitörü bulur ve
+"sıradaki paylaşım bu monitör" diye not eder → ana pencereye `startShare` iletir → çekirdek
+`getDisplayMedia` çağırır → `main.js`'deki `setDisplayMediaRequestHandler` notu kullanıp o monitörü
+(sistem sesiyle, `audio: 'loopback'`) verir. Not yoksa birincil monitör verilir.
+
+### 5d. IPC kanal adları (sadece electron/ içindeki dosyalar kullanır)
+
+| Kanal | Yön | Veri |
+|---|---|---|
+| `ct:state` | ana pencere → main → widget | State |
+| `ct:command` | widget → main → ana pencere | Komut |
+| `ct:widget-expand` | widget → main | bool |
+| `ct:widget-hide` | widget → main | — |
+| `ct:show-main` | widget → main | — |
+| `ct:widget-visible` | ana pencere → main | bool |
+
+---
+
+## 6. Pencereler
+
+### 6a. Açılış sahnesi (`splash.html`, G04)
+- 640×360, çerçevesiz, ortada, görev çubuğunda yok. Arka plan siyah.
+- En az 1,8 sn görünür; ana pencere hazır olunca (en geç 6 sn) kapanır. Kendi başına hiçbir şey beklemez.
+- Hiçbir köprü/API kullanmaz. İçerik: sıvı cam efektli "COUNTER TALK" + altında **"redguard katkılarıyla"**.
+
+### 6b. Widget (`widget.html`, G03)
+- Çerçevesiz, **şeffaf** arka plan, **her zaman üstte** (`screen-saver` seviyesi), görev çubuğunda yok,
+  boyutu kullanıcı değiştiremez.
+- Daraltılmış: **460×76**. Genişletilmiş: **460×196** (altta kontroller/ayrıntı).
+- Ekranın üst ortasında başlar; sürüklenebilir; son konumu hatırlanır (main.js).
+- Sürükleme: tutamağa `-webkit-app-region: drag`, düğmelere `-webkit-app-region: no-drag`.
+- Renkler `style.css`'teki `--ct-*` değişkenlerinden; `tema.js` yüklenir (palet/tema ortak).
+
+### 6c. İzleme penceresi (`viewer.html`, G05 arayüz + G06 bağlantı)
+- Ana pencere `window.open('viewer.html?peer=<id>', 'ct-viewer-<id>')` ile açar; main.js boyutunu
+  (varsayılan 960×560, en az 320×180) ve çerçevesiz/yeniden boyutlanabilir ayarlarını verir.
+- `viewer.html` içinde mutlaka bulunur:
+  - `<video id="ct-viewer-video" autoplay playsinline muted>`
+  - `window.ctViewerAttach = function ({ stream, name }) { … }` — ana pencere görüntü akışını bununla verir.
+  - `window.ctViewerDetach = function (reason) { … }` — paylaşım bitince ana pencere çağırır.
+- Düğmeler: sesi aç/kapat, **her zaman üstte** aç/kapat (`window.ctViewerPin(bool)` main tarafından sağlanır), tam ekran, kapat.
+
+---
+
+## 7. Değiştirilmemesi gerekenler (arayüz değişikliği yaparken)
+
+- `modul_sesli_sohbet.js`'nin kullandığı `id="ct-…"` adları (ör. `ct-name`, `ct-room`, `ct-mute`, `ct-share`,
+  `ct-participants`, `ct-chat-list` …) ve `#modul-sesli-sohbet` kapsayıcısı. Görünümü (CSS) serbestçe değiştir,
+  ama bu id'leri silme/yeniden adlandırma.
+- `TOPIC_PREFIX`, sinyal mesaj tipleri (`hello`, `offer`, `ice` …) — değişirse eski sürümle bağlantı kopar.
+- Bu dosyadaki API adları.

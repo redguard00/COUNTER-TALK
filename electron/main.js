@@ -1,0 +1,454 @@
+// Counter Talk — Electron ana süreci
+// Görevler: app:// protokolü, pencereler (açılış, ana, widget, izleme), izinler, ekran yakalama,
+// pencereler arası mesaj yönlendirme. Sözleşme: docs/KONTRAT.md
+'use strict';
+
+const {
+  app, BrowserWindow, Menu, desktopCapturer, ipcMain, net, protocol, screen, session, shell
+} = require('electron');
+const fs = require('fs');
+const path = require('path');
+const { pathToFileURL } = require('url');
+
+const SCHEME = 'app';
+const HOST = 'countertalk';
+const ORIGIN = SCHEME + '://' + HOST;
+const WEB_ROOT = path.join(__dirname, '..', 'web');
+const IS_DEV = !app.isPackaged;
+
+const WIDGET_SIZE = { width: 460, compact: 76, expanded: 196 };
+const SPLASH_MIN_MS = 1800;
+const SPLASH_MAX_MS = 6000;
+
+// Widget'tan gelebilecek komutlar (KONTRAT §5c). Listede olmayan her şey yok sayılır.
+const WIDGET_COMMANDS = new Set(['toggleMute', 'shareThisScreen', 'stopShare', 'openViewer', 'closeViewer']);
+// Uygulama sayfalarının isteyebileceği izinler. Başka site ya da izin: reddedilir.
+const ALLOWED_PERMISSIONS = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write', 'speaker-selection']);
+
+protocol.registerSchemesAsPrivileged([{
+  scheme: SCHEME,
+  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true }
+}]);
+
+let splashWin = null;
+let mainWin = null;
+let widgetWin = null;
+let lastState = null;
+let widgetWanted = true;      // kullanıcı widget'ı gizlemediyse true
+let widgetExpanded = false;
+let pendingDisplayId = null;  // sıradaki ekran paylaşımında verilecek monitör
+let quitting = false;
+
+/* ------------------------------------------------------------------ yardımcılar */
+
+// Not: Node'un URL.origin değeri özel adresler (app://) için "null" döner; o yüzden
+// şema ve sunucu adı ayrı ayrı karşılaştırılır.
+function isAppUrl(url) {
+  try {
+    const parsed = new URL(String(url || ''));
+    return parsed.protocol === SCHEME + ':' && parsed.host === HOST;
+  } catch (err) {
+    return false;
+  }
+}
+
+function isFrom(event, win) {
+  return !!(win && !win.isDestroyed() && event.sender === win.webContents);
+}
+
+function alive(win) {
+  return !!(win && !win.isDestroyed());
+}
+
+// Küçük ayar dosyası (widget konumu). G07 gelince settings.js ile değiştirilecek.
+const STATE_FILE = () => path.join(app.getPath('userData'), 'pencere.json');
+
+function readWindowState() {
+  try { return JSON.parse(fs.readFileSync(STATE_FILE(), 'utf8')) || {}; } catch (err) { return {}; }
+}
+
+let saveTimer = null;
+function saveWindowState(patch) {
+  const data = Object.assign(readWindowState(), patch);
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { fs.writeFileSync(STATE_FILE(), JSON.stringify(data, null, 2)); } catch (err) {}
+  }, 300);
+}
+
+/* ------------------------------------------------------------------ app:// protokolü */
+
+function registerAppProtocol() {
+  protocol.handle(SCHEME, async (request) => {
+    let url;
+    try { url = new URL(request.url); } catch (err) { return new Response('Hatalı adres', { status: 400 }); }
+    if (url.host !== HOST) return new Response('Bulunamadı', { status: 404 });
+
+    let rel = decodeURIComponent(url.pathname || '/');
+    if (rel === '/' || rel === '') rel = '/index.html';
+    const file = path.normalize(path.join(WEB_ROOT, rel));
+    // web/ klasörünün dışına çıkmaya çalışan istekler (../) reddedilir.
+    if (!file.startsWith(WEB_ROOT + path.sep)) return new Response('Yasak', { status: 403 });
+
+    try {
+      const stat = await fs.promises.stat(file);
+      if (!stat.isFile()) return new Response('Bulunamadı', { status: 404 });
+    } catch (err) {
+      return new Response('Bulunamadı', { status: 404 });
+    }
+    return net.fetch(pathToFileURL(file).toString());
+  });
+}
+
+/* ------------------------------------------------------------------ izinler ve ekran yakalama */
+
+function configureSession() {
+  const ses = session.defaultSession;
+
+  ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    const url = (details && (details.requestingUrl || details.securityOrigin)) || (webContents ? webContents.getURL() : '');
+    callback(isAppUrl(url) && ALLOWED_PERMISSIONS.has(permission));
+  });
+
+  ses.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
+    const url = requestingOrigin || (details && (details.requestingUrl || details.securityOrigin)) || (webContents ? webContents.getURL() : '');
+    return (url === ORIGIN || isAppUrl(url)) && ALLOWED_PERMISSIONS.has(permission);
+  });
+
+  // getDisplayMedia: seçim penceresi yok. Widget'tan "bu ekranı paylaş" geldiyse o monitör,
+  // değilse ana pencerenin bulunduğu monitör verilir. Sistem sesi şimdilik verilmez:
+  // Windows'ta "loopback" bizim konuşma sesimizi de yakalar ve karşı tarafa yankı olarak döner.
+  ses.setDisplayMediaRequestHandler(async (request, callback) => {
+    try {
+      const frameUrl = request.frame ? request.frame.url : (request.securityOrigin || '');
+      if (!isAppUrl(frameUrl) && frameUrl !== ORIGIN) { callback({}); return; }
+      const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
+      if (!sources.length) { callback({}); return; }
+
+      let wanted = pendingDisplayId;
+      pendingDisplayId = null;
+      if (!wanted && alive(mainWin)) wanted = screen.getDisplayMatching(mainWin.getBounds()).id;
+
+      const source = sources.find((s) => String(s.display_id) === String(wanted)) || sources[0];
+      callback({ video: source });
+    } catch (err) {
+      console.warn('[CounterTalk] ekran yakalanamadı:', err);
+      callback({});
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ pencereler */
+
+function secureWebPreferences(preloadName) {
+  return {
+    preload: preloadName ? path.join(__dirname, preloadName) : undefined,
+    contextIsolation: true,
+    nodeIntegration: false,
+    sandbox: true,
+    webSecurity: true,
+    spellcheck: false
+  };
+}
+
+// Dış linkler uygulamada değil, varsayılan tarayıcıda açılır; uygulama dışına gezinme engellenir.
+function lockNavigation(win, extraOpenHandler) {
+  const contents = win.webContents;
+  contents.setWindowOpenHandler((details) => {
+    if (extraOpenHandler) {
+      const handled = extraOpenHandler(details);
+      if (handled) return handled;
+    }
+    if (/^https?:\/\//i.test(details.url)) shell.openExternal(details.url);
+    return { action: 'deny' };
+  });
+  contents.on('will-navigate', (event, url) => {
+    if (!isAppUrl(url)) {
+      event.preventDefault();
+      if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    }
+  });
+  // Geliştirme modunda F12 / Ctrl+Shift+I geliştirici araçlarını açar.
+  if (IS_DEV) {
+    contents.on('before-input-event', (event, input) => {
+      const devKey = input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i');
+      if (input.type === 'keyDown' && devKey) {
+        contents.toggleDevTools();
+        event.preventDefault();
+      }
+    });
+  }
+}
+
+function createSplash() {
+  if (!fs.existsSync(path.join(WEB_ROOT, 'splash.html'))) return null;
+  const win = new BrowserWindow({
+    width: 640,
+    height: 360,
+    frame: false,
+    resizable: false,
+    movable: true,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    center: true,
+    backgroundColor: '#000000',
+    webPreferences: secureWebPreferences(null)
+  });
+  lockNavigation(win);
+  win.once('ready-to-show', () => win.show());
+  win.loadURL(ORIGIN + '/splash.html');
+  return win;
+}
+
+function createMainWindow() {
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 900,
+    minHeight: 600,
+    show: false,
+    title: 'Counter Talk',
+    backgroundColor: '#efefed',
+    autoHideMenuBar: true,
+    webPreferences: Object.assign(secureWebPreferences('preload-main.js'), {
+      // Oyun oynarken pencere arka planda/küçültülmüşken zamanlayıcılar yavaşlamasın
+      // (bağlantı yoklaması, ses ölçümü, yeniden bağlanma hep zamanlayıcıyla çalışıyor).
+      backgroundThrottling: false,
+      // Gelen sesler "Sesi etkinleştir" düğmesine basmadan çalsın.
+      autoplayPolicy: 'no-user-gesture-required'
+    })
+  });
+
+  lockNavigation(win, (details) => {
+    // İzleme penceresi (KONTRAT §6c). Görüntü bağlantısı G06'da.
+    if (isAppUrl(details.url) && new URL(details.url).pathname === '/viewer.html') {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 960,
+          height: 560,
+          minWidth: 320,
+          minHeight: 180,
+          frame: false,
+          backgroundColor: '#000000',
+          autoHideMenuBar: true,
+          title: 'Counter Talk — izleme',
+          webPreferences: secureWebPreferences(null)
+        }
+      };
+    }
+    return null;
+  });
+
+  win.on('blur', () => { mainBlurredAt = Date.now(); });
+  win.on('close', () => { quitting = true; });
+  win.on('closed', () => {
+    mainWin = null;
+    if (alive(widgetWin)) widgetWin.destroy();
+    app.quit();
+  });
+
+  win.loadURL(ORIGIN + '/index.html');
+  return win;
+}
+
+function defaultWidgetBounds() {
+  const area = screen.getPrimaryDisplay().workArea;
+  return {
+    x: Math.round(area.x + (area.width - WIDGET_SIZE.width) / 2),
+    y: area.y + 8,
+    width: WIDGET_SIZE.width,
+    height: WIDGET_SIZE.compact
+  };
+}
+
+// Kaydedilen konum artık bağlı olmayan bir monitördeyse varsayılana dön.
+function restoreWidgetBounds() {
+  const saved = readWindowState().widget;
+  if (!saved || typeof saved.x !== 'number' || typeof saved.y !== 'number') return defaultWidgetBounds();
+  const visible = screen.getAllDisplays().some((d) => {
+    const a = d.workArea;
+    return saved.x + 40 > a.x && saved.x < a.x + a.width - 40 && saved.y >= a.y - 4 && saved.y < a.y + a.height - 40;
+  });
+  if (!visible) return defaultWidgetBounds();
+  return { x: saved.x, y: saved.y, width: WIDGET_SIZE.width, height: WIDGET_SIZE.compact };
+}
+
+function createWidget() {
+  const win = new BrowserWindow(Object.assign(restoreWidgetBounds(), {
+    frame: false,
+    transparent: true,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    hasShadow: false,
+    show: false,
+    title: 'Counter Talk widget',
+    backgroundColor: '#00000000',
+    webPreferences: Object.assign(secureWebPreferences('preload-widget.js'), { backgroundThrottling: false })
+  }));
+  // Tam ekran pencereli oyunların da üstünde kalsın.
+  win.setAlwaysOnTop(true, 'screen-saver');
+  lockNavigation(win);
+
+  win.on('moved', () => {
+    const b = win.getBounds();
+    saveWindowState({ widget: { x: b.x, y: b.y } });
+  });
+  win.on('closed', () => { widgetWin = null; });
+  win.webContents.on('did-finish-load', () => {
+    if (lastState) win.webContents.send('ct:state', lastState);
+  });
+
+  win.loadURL(ORIGIN + '/widget.html');
+  return win;
+}
+
+// Widget sadece odadayken görünür (ve kullanıcı gizlemediyse). Gösterirken odak çalmaz,
+// böylece oyun penceresi öne gelmiş olarak kalır.
+function syncWidgetVisibility() {
+  if (!alive(widgetWin)) return;
+  const shouldShow = widgetWanted && !!(lastState && lastState.joined);
+  if (shouldShow && !widgetWin.isVisible()) {
+    widgetWin.showInactive();
+    widgetWin.setAlwaysOnTop(true, 'screen-saver');
+  } else if (!shouldShow && widgetWin.isVisible()) {
+    widgetWin.hide();
+  }
+}
+
+function setWidgetExpanded(expanded) {
+  if (!alive(widgetWin)) return;
+  widgetExpanded = !!expanded;
+  const b = widgetWin.getBounds();
+  widgetWin.setResizable(true);
+  widgetWin.setBounds({ x: b.x, y: b.y, width: WIDGET_SIZE.width, height: widgetExpanded ? WIDGET_SIZE.expanded : WIDGET_SIZE.compact });
+  widgetWin.setResizable(false);
+}
+
+// Windows, arka plandaki bir pencerenin kendini öne almasını bazen engeller (sadece görev
+// çubuğunda yanıp söner). Kısa süreliğine "her zaman üstte" yapıp bırakmak bunu aşar.
+function showMain() {
+  if (!alive(mainWin)) return;
+  if (mainWin.isMinimized()) mainWin.restore();
+  mainWin.show();
+  mainWin.setAlwaysOnTop(true);
+  mainWin.focus();
+  mainWin.moveTop();
+  setTimeout(() => { if (alive(mainWin)) mainWin.setAlwaysOnTop(false); }, 150);
+}
+
+// Widget'taki ana pencere düğmesi aç/kapa gibi çalışır: ana pencere az önce öndeydiyse
+// (kullanıcı ondan widget'a tıkladıysa) küçültür, değilse öne getirir.
+let mainBlurredAt = 0;
+function toggleMain() {
+  if (!alive(mainWin)) return;
+  const wasInFront = mainWin.isVisible() && !mainWin.isMinimized() && Date.now() - mainBlurredAt < 600;
+  if (wasInFront) mainWin.minimize();
+  else showMain();
+}
+
+/* ------------------------------------------------------------------ pencereler arası mesajlar (KONTRAT §5d) */
+
+function cleanCommand(cmd) {
+  if (!cmd || typeof cmd !== 'object' || !WIDGET_COMMANDS.has(cmd.type)) return null;
+  const out = { type: cmd.type };
+  if (typeof cmd.peerId === 'string' && cmd.peerId.length > 0 && cmd.peerId.length <= 100) out.peerId = cmd.peerId;
+  if ((out.type === 'openViewer' || out.type === 'closeViewer') && !out.peerId) return null;
+  return out;
+}
+
+function registerIpc() {
+  ipcMain.on('ct:state', (event, state) => {
+    if (!isFrom(event, mainWin) || !state || typeof state !== 'object') return;
+    lastState = state;
+    if (alive(widgetWin)) widgetWin.webContents.send('ct:state', state);
+    syncWidgetVisibility();
+  });
+
+  ipcMain.on('ct:command', (event, raw) => {
+    if (!isFrom(event, widgetWin) || !alive(mainWin)) return;
+    const cmd = cleanCommand(raw);
+    if (!cmd) return;
+
+    if (cmd.type === 'shareThisScreen') {
+      // Widget hangi monitördeyse o paylaşılır. getDisplayMedia bir kullanıcı hareketi ister;
+      // ana pencerede kullanıcı tıklamış gibi çalıştırıyoruz (executeJavaScript'in ikinci parametresi).
+      pendingDisplayId = screen.getDisplayMatching(widgetWin.getBounds()).id;
+      mainWin.webContents.executeJavaScript('window.CounterTalk && window.CounterTalk.startShare()', true)
+        .catch((err) => console.warn('[CounterTalk] paylaşım başlatılamadı:', err));
+      return;
+    }
+    if (cmd.type === 'openViewer') {
+      // window.open kullanıcı hareketi ister; aynı yöntemle çalıştırılır.
+      mainWin.webContents.executeJavaScript('window.CounterTalk && window.CounterTalk.openViewer(' + JSON.stringify(cmd.peerId) + ')', true)
+        .catch(() => {});
+      return;
+    }
+    mainWin.webContents.send('ct:command', cmd);
+  });
+
+  ipcMain.on('ct:widget-expand', (event, expanded) => {
+    if (isFrom(event, widgetWin)) setWidgetExpanded(expanded);
+  });
+
+  ipcMain.on('ct:widget-hide', (event) => {
+    if (!isFrom(event, widgetWin)) return;
+    widgetWanted = false;
+    syncWidgetVisibility();
+  });
+
+  ipcMain.on('ct:show-main', (event) => {
+    if (isFrom(event, widgetWin)) toggleMain();
+  });
+
+  ipcMain.on('ct:widget-visible', (event, visible) => {
+    if (!isFrom(event, mainWin)) return;
+    widgetWanted = !!visible;
+    syncWidgetVisibility();
+  });
+}
+
+/* ------------------------------------------------------------------ başlangıç */
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => showMain());
+
+  app.setAppUserModelId('com.redguard.countertalk');
+  Menu.setApplicationMenu(null);
+
+  app.whenReady().then(() => {
+    registerAppProtocol();
+    configureSession();
+    registerIpc();
+
+    const startedAt = Date.now();
+    splashWin = createSplash();
+    mainWin = createMainWindow();
+    widgetWin = createWidget();
+
+    let shown = false;
+    const revealMain = () => {
+      if (shown || !alive(mainWin)) return;
+      shown = true;
+      mainWin.show();
+      if (alive(splashWin)) splashWin.destroy();
+      splashWin = null;
+    };
+    mainWin.once('ready-to-show', () => {
+      const wait = splashWin ? Math.max(0, SPLASH_MIN_MS - (Date.now() - startedAt)) : 0;
+      setTimeout(revealMain, wait);
+    });
+    // Ne olursa olsun açılış en geç SPLASH_MAX_MS sonra kapanır.
+    setTimeout(revealMain, SPLASH_MAX_MS);
+  });
+
+  app.on('window-all-closed', () => app.quit());
+  app.on('before-quit', () => { quitting = true; });
+}
