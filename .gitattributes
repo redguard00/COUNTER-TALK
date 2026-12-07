@@ -1,0 +1,4 @@
+# Satır sonları: depoda ve çalışma klasöründe hep LF (ajanlar ve Claude aynı biçimde yazar)
+* text=auto eol=lf
+*.ico binary
+*.png binary
