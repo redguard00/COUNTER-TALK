@@ -13,6 +13,9 @@
     'wss://test.mosquitto.org:8081/mqtt'
   ];
   const VOICE_BITRATE = 64000;   // ses (Opus) üst sınırı, bit/sn
+  // Yönetici kodu düz yazı olarak saklanmaz; sadece SHA-256 özeti. (Eğlence kilidi: istemci tarafında
+  // çalıştığı için gerçek bir güvenlik değildir.)
+  const ADMIN_HASH = '7bb7936ab2364b7bf1fcba964d83dc47e5dccaae92c7aae93a2713049d420f77';
   const QUALITY = {
     hafif: { fps: 15, w: 1280, h: 720, bitrate: 1200000, hint: 'detail' },
     dengeli: { fps: 30, w: 1280, h: 720, bitrate: 2500000, hint: 'motion' },
@@ -118,6 +121,10 @@
 .ct-meter{display:block;height:5px;margin-top:7px;border-radius:999px;background:var(--ct-well);overflow:hidden}
 .ct-meter-fill{display:block;height:100%;width:0;border-radius:inherit;background:var(--ct-up);transition:width .1s linear}
 .ct-controls{display:grid;grid-template-columns:1fr;gap:8px}
+.ct-btn-sound.is-on{background:var(--ct-up-soft);color:var(--ct-up);box-shadow:inset 0 0 0 1.5px var(--ct-up)}
+.ct-admin{font-size:12.5px;color:var(--ct-muted)}
+.ct-admin summary{cursor:pointer;width:max-content;padding:2px 0;user-select:none}
+.ct-admin input{margin-top:6px;width:100%;box-sizing:border-box}
 .ct-check{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:14px;background:var(--ct-well);cursor:pointer;font-size:13px;color:var(--ct-text)}
 .ct-check input{margin:2px 0 0;width:16px;height:16px;accent-color:var(--ct-up);flex:none;cursor:pointer}
 .ct-check span{display:flex;flex-direction:column;gap:2px}
@@ -608,6 +615,10 @@
               <label for="ct-room">Oda kodu <span>boş = yeni oda</span></label>
               <input id="ct-room" name="room" maxlength="16" autocomplete="off" spellcheck="false" placeholder="ABC123">
             </div>
+            <details class="ct-admin" id="ct-admin">
+              <summary>Yönetici kodu</summary>
+              <input id="ct-admin-code" type="password" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Varsa yaz">
+            </details>
             <button class="ct-btn ct-btn-primary" id="ct-join-btn" type="submit">Odaya gir</button>
             <button class="ct-btn ct-btn-ghost" id="ct-new-room" type="button">Yeni oda</button>
           </form>
@@ -666,6 +677,11 @@
                 </div>
                 <button class="ct-btn ct-btn-danger" id="ct-leave" type="button">Odadan ayrıl</button>
               </div>
+
+              <button class="ct-btn ct-btn-sound" id="ct-soundboard" type="button" aria-pressed="false" hidden>
+                <span class="ct-mic-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+                <span id="ct-soundboard-label">Sesi çal</span>
+              </button>
 
               <label class="ct-check" for="ct-headset">
                 <input type="checkbox" id="ct-headset">
@@ -772,6 +788,9 @@
     els.shareLabel = $('#ct-share-label', root);
     els.quality = $('#ct-quality', root);
     els.headset = $('#ct-headset', root);
+    els.adminCode = $('#ct-admin-code', root);
+    els.soundboard = $('#ct-soundboard', root);
+    els.soundLabel = $('#ct-soundboard-label', root);
     els.duck = $('#ct-duck', root);
     els.duckText = $('#ct-duck-text', root);
     els.duckFix = $('#ct-duck-fix', root);
@@ -2292,6 +2311,14 @@
 
     const room = sanitizeRoom(code) || randRoom();
 
+    const adminCode = String(els.adminCode ? els.adminCode.value : '').trim();
+    const isAdmin = adminCode ? await checkAdminCode(adminCode) : false;
+    if (adminCode && !isAdmin) {
+      showWarning('Yönetici kodu yanlış. Normal girmek için kutuyu boş bırak.');
+      if (els.adminCode) { els.adminCode.focus(); els.adminCode.select(); }
+      return;
+    }
+
     state.connecting = true;
     setJoinBusy(true);
     showWarning('');
@@ -2334,6 +2361,10 @@
       updateURL();
       startMeter(stream);
       refreshDucking();
+      state.admin = isAdmin;
+      if (els.adminCode) els.adminCode.value = '';
+      if (els.soundboard) els.soundboard.hidden = !isAdmin;
+      updateSoundUI();
       setupBroadcast();
       startClock();
       startPresence();
@@ -2402,6 +2433,7 @@
   // (replaceTrack) yeni ses gönderilir. Aynı MediaStream nesnesi kalır, kimliği değişmez.
   async function applyMicSettings() {
     if (!state.joined || !state.localStream || state.micSwitching) return;
+    stopSounds();
     state.micSwitching = true;
     try {
       const fresh = await navigator.mediaDevices.getUserMedia(micConstraints());
@@ -2437,6 +2469,144 @@
     storageSet('countertalk:kulaklik', on ? '1' : '0');
     if (els.headset) els.headset.checked = !!on;
     applyMicSettings();
+  }
+
+  /* ---------- yönetici sesi (sadece yönetici) ---------- */
+  // Uygulamayla gelen tek bir ses (web/sesler/). Müzik düğmesi: bas çalsın, tekrar bas dursun;
+  // basılmazsa ses bitince kendiliğinden durur. Ses, yöneticinin mikrofonuna karıştırılıp herkese gider:
+  // çalarken gönderilen iz geçici olarak "mikrofon + ses" karışımıyla değiştirilir (replaceTrack),
+  // bitince mikrofona dönülür. Susturulmuşken de ses gider; yönetici kendisi de duyar.
+
+  async function checkAdminCode(code) {
+    try {
+      if (!window.crypto || !crypto.subtle) return false;
+      const bytes = new TextEncoder().encode('countertalk:' + code);
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      const hex = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      return hex === ADMIN_HASH;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  const SOUND_URL = 'sesler/vurma.mp3';
+  const sb = { ctx: null, dest: null, micSrc: null, micTrack: null, mixTrack: null, src: null, gain: null, buffer: null, loading: false };
+
+  function soundContext() {
+    if (!sb.ctx || sb.ctx.state === 'closed') {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      sb.ctx = new AC({ latencyHint: 'interactive' });
+    }
+    if (sb.ctx.state === 'suspended') sb.ctx.resume().catch(() => {});
+    return sb.ctx;
+  }
+
+  async function loadSoundBuffer() {
+    if (sb.buffer) return sb.buffer;
+    const res = await fetch(SOUND_URL);
+    if (!res.ok) throw new Error('ses dosyası bulunamadı');
+    const data = await res.arrayBuffer();
+    sb.buffer = await soundContext().decodeAudioData(data);
+    return sb.buffer;
+  }
+
+  function micSenders(track) {
+    const list = [];
+    state.peers.forEach((peer) => {
+      if (!peer.pc) return;
+      peer.pc.getSenders().forEach((sender) => { if (sender.track && sender.track === track) list.push(sender); });
+    });
+    return list;
+  }
+
+  // Karışımı kur: mikrofon + ses → tek iz; gönderilen mikrofon izini onunla değiştir.
+  function ensureMix() {
+    if (sb.mixTrack) return true;
+    const mic = state.localStream && state.localStream.getAudioTracks()[0];
+    if (!mic) return false;
+    const ctx = soundContext();
+    sb.dest = ctx.createMediaStreamDestination();
+    sb.micSrc = ctx.createMediaStreamSource(new MediaStream([mic]));
+    sb.micSrc.connect(sb.dest);
+    sb.micTrack = mic;
+    sb.mixTrack = sb.dest.stream.getAudioTracks()[0];
+    micSenders(mic).forEach((sender) => sender.replaceTrack(sb.mixTrack).catch(() => {}));
+    return true;
+  }
+
+  function teardownMix() {
+    if (!sb.mixTrack) return;
+    const mix = sb.mixTrack;
+    const mic = (state.localStream && state.localStream.getAudioTracks()[0]) || sb.micTrack;
+    if (mic) micSenders(mix).forEach((sender) => sender.replaceTrack(mic).catch(() => {}));
+    try { sb.micSrc.disconnect(); } catch (err) {}
+    try { mix.stop(); } catch (err) {}
+    sb.mixTrack = null; sb.micTrack = null; sb.micSrc = null; sb.dest = null;
+  }
+
+  function soundPlaying() {
+    return !!sb.src || sb.loading;
+  }
+
+  function updateSoundUI() {
+    if (!els.soundboard) return;
+    const on = soundPlaying();
+    els.soundboard.classList.toggle('is-on', on);
+    els.soundboard.setAttribute('aria-pressed', String(on));
+    if (els.soundLabel) els.soundLabel.textContent = on ? 'Sesi durdur' : 'Sesi çal';
+  }
+
+  async function playSound() {
+    if (!state.admin || !state.joined || state.micSwitching || soundPlaying()) return;
+    sb.loading = true;
+    updateSoundUI();
+    let buffer;
+    try {
+      buffer = await loadSoundBuffer();
+    } catch (err) {
+      sb.loading = false;
+      updateSoundUI();
+      showWarning('Ses çalınamadı: ' + (err.message || 'dosya okunamadı'));
+      return;
+    }
+    if (!sb.loading) return;          // yüklenirken durduruldu
+    sb.loading = false;
+    if (!state.admin || !state.joined || !ensureMix()) { updateSoundUI(); return; }
+
+    const ctx = soundContext();
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.8;
+    src.connect(gain);
+    gain.connect(sb.dest);          // herkese
+    gain.connect(ctx.destination);  // kendine
+    src.onended = () => { if (sb.src === src) finishSound(); };
+    sb.src = src;
+    sb.gain = gain;
+    src.start();
+    updateSoundUI();
+  }
+
+  function finishSound() {
+    const src = sb.src;
+    const gain = sb.gain;
+    sb.src = null;
+    sb.gain = null;
+    if (src) { try { src.onended = null; src.stop(); } catch (err) {} try { src.disconnect(); } catch (err) {} }
+    if (gain) { try { gain.disconnect(); } catch (err) {} }
+    teardownMix();
+    updateSoundUI();
+  }
+
+  function stopSounds() {
+    sb.loading = false;
+    finishSound();
+  }
+
+  function toggleSound() {
+    if (soundPlaying()) stopSounds();
+    else playSound();
   }
 
   /* ---------- Windows'un diğer sesleri kısması (sadece masaüstü uygulaması) ---------- */
@@ -2502,6 +2672,9 @@
   function leaveRoom() {
     if (!state.joined && !state.localStream && !state.links.length && !state.bc) return;
 
+    stopSounds();
+    state.admin = false;
+    if (els.soundboard) els.soundboard.hidden = true;
     sendSignal('bye', {});
     releaseScreen();
     updateShareUI();
@@ -2879,6 +3052,7 @@
       els.headset.checked = headsetMode();
       els.headset.addEventListener('change', () => setHeadsetMode(els.headset.checked));
     }
+    if (els.soundboard) els.soundboard.addEventListener('click', () => toggleSound());
     if (els.duckFix) els.duckFix.addEventListener('click', () => duckingAction('fix'));
     if (els.duckUndo) els.duckUndo.addEventListener('click', () => duckingAction('undo'));
     if (els.duckOpen) els.duckOpen.addEventListener('click', () => duckingAction('open'));
@@ -2977,7 +3151,9 @@
         hue: nameHue(state.me.name),
         muted: !!state.muted,
         speaking: state.muted ? 0 : level2(state.level),
-        sharing: !!state.screen
+        sharing: !!state.screen,
+        admin: !!state.admin,
+        soundPlaying: !!state.admin && soundPlaying()
       },
       peers: peers
     };
@@ -3026,6 +3202,7 @@
       if (peer && peer.screenStreamId) setWatching(peerId, !!on);
     },
     openViewer(peerId) { openViewer(peerId); },
+    toggleSound() { toggleSound(); },
     closeViewer(peerId) { closeViewer(peerId); },
     leave() { leaveRoom(); }
   };
@@ -3049,6 +3226,7 @@
         case 'stopShare': CounterTalk.stopShare(); break;
         case 'openViewer': CounterTalk.openViewer(cmd.peerId); break;
         case 'closeViewer': CounterTalk.closeViewer(cmd.peerId); break;
+        case 'toggleSound': CounterTalk.toggleSound(); break;
         default: break;
       }
     });

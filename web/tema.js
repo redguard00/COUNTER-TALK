@@ -16,7 +16,7 @@
   var savedTheme = get('countertalk:theme');
   var savedPalette = get('countertalk:palette');
   root.dataset.theme = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : (prefersDark ? 'dark' : 'light');
-  root.dataset.palette = PALETTES.indexOf(savedPalette) >= 0 ? savedPalette : 'mono';
+  root.dataset.palette = PALETTES.indexOf(savedPalette) >= 0 ? savedPalette : 'pastel';  // varsayılan: mavi
 
   function sync() {
     var buttons = document.querySelectorAll('[data-set-palette]');

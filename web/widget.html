@@ -30,11 +30,17 @@
       <button class="ct-btn ct-btn-share" id="ct-share-btn" type="button" title="Bu ekranı paylaş" aria-label="Bu ekranı paylaş">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
       </button>
+      <button class="ct-btn ct-btn-sound" id="ct-sound-btn" type="button" title="Sesi çal" aria-label="Sesi çal" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      </button>
       <button class="ct-btn ct-btn-show-main" id="ct-show-main-btn" type="button" title="Ana pencereyi göster / küçült" aria-label="Ana pencereyi göster veya küçült">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>
       </button>
       <button class="ct-btn ct-btn-expand" id="ct-expand-btn" type="button" title="Ayrıntıları göster" aria-label="Ayrıntıları göster" aria-expanded="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <button class="ct-btn ct-btn-close" id="ct-close-btn" type="button" title="Widget'ı kapat" aria-label="Widget'ı kapat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>
       </button>
     </div>
   </div>
@@ -44,6 +50,10 @@
     <div class="ct-panel-head">
       <span id="ct-room-code" class="ct-room-code"></span>
       <span id="ct-net-status" class="ct-net-status"></span>
+      <span class="ct-size" role="group" aria-label="Widget boyutu">
+        <button type="button" id="ct-size-down" title="Küçült" aria-label="Widget'ı küçült">A−</button>
+        <button type="button" id="ct-size-up" title="Büyüt" aria-label="Widget'ı büyüt">A+</button>
+      </span>
     </div>
     <div id="ct-peers-list" class="ct-peers-list"></div>
   </div>

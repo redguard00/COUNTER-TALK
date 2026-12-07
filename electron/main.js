@@ -28,7 +28,10 @@ const SPLASH_MIN_MS = 2800;   // açılıştaki ışık geçişi (2,6 sn) bitsin
 const SPLASH_MAX_MS = 7000;   // ne olursa olsun açılış en geç bu sürede kapanır
 
 // Widget'tan gelebilecek komutlar (KONTRAT §5c). Listede olmayan her şey yok sayılır.
-const WIDGET_COMMANDS = new Set(['toggleMute', 'shareThisScreen', 'stopShare', 'openViewer', 'closeViewer']);
+const WIDGET_COMMANDS = new Set(['toggleMute', 'shareThisScreen', 'stopShare', 'openViewer', 'closeViewer', 'toggleSound']);
+// Widget boyutları (oyunda daha az yer kaplasın diye küçültülebilir). Sayfa da aynı oranda yakınlaştırılır.
+const WIDGET_SCALES = [0.7, 0.85, 1];
+const DEFAULT_WIDGET_SCALE = 0.85;
 // Uygulama sayfalarının isteyebileceği izinler. Başka site ya da izin: reddedilir.
 const ALLOWED_PERMISSIONS = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write', 'speaker-selection']);
 
@@ -77,22 +80,6 @@ function isFrom(event, win) {
 
 function alive(win) {
   return !!(win && !win.isDestroyed());
-}
-
-// Küçük ayar dosyası (widget konumu). G07 gelince settings.js ile değiştirilecek.
-const STATE_FILE = () => path.join(app.getPath('userData'), 'pencere.json');
-
-function readWindowState() {
-  try { return JSON.parse(fs.readFileSync(STATE_FILE(), 'utf8')) || {}; } catch (err) { return {}; }
-}
-
-let saveTimer = null;
-function saveWindowState(patch) {
-  const data = Object.assign(readWindowState(), patch);
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try { fs.writeFileSync(STATE_FILE(), JSON.stringify(data, null, 2)); } catch (err) {}
-  }, 300);
 }
 
 /* ------------------------------------------------------------------ app:// protokolü */
@@ -286,7 +273,8 @@ function createMainWindow() {
   win.on('restore', sendWinState);
   // Kapatma düğmesi: ayar açıksa uygulama kapanmaz, tepsiye iner (odadaysan konuşma sürer).
   win.on('close', (event) => {
-    if (!quitting && tray && settings.get('closeToTray')) {
+    // Odadayken × tepsiye indirir (konuşma sürer); odada değilken uygulamayı kapatır.
+    if (!quitting && tray && settings.get('closeToTray') && lastState && lastState.joined) {
       event.preventDefault();
       win.hide();
       if (!settings.get('trayHintShown')) {
@@ -308,30 +296,43 @@ function createMainWindow() {
   return win;
 }
 
-function defaultWidgetBounds() {
-  const area = screen.getPrimaryDisplay().workArea;
+function widgetScale() {
+  const v = Number(settings.get('widgetScale'));
+  return WIDGET_SCALES.includes(v) ? v : DEFAULT_WIDGET_SCALE;
+}
+
+function widgetDims(expanded) {
+  const k = widgetScale();
   return {
-    x: Math.round(area.x + (area.width - WIDGET_SIZE.width) / 2),
-    y: area.y + 8,
-    width: WIDGET_SIZE.width,
-    height: WIDGET_SIZE.compact
+    width: Math.round(WIDGET_SIZE.width * k),
+    height: Math.round((expanded ? WIDGET_SIZE.expanded : WIDGET_SIZE.compact) * k)
   };
 }
 
-// Kaydedilen konum artık bağlı olmayan bir monitördeyse varsayılana dön.
-function restoreWidgetBounds() {
-  const saved = readWindowState().widget;
-  if (!saved || typeof saved.x !== 'number' || typeof saved.y !== 'number') return defaultWidgetBounds();
-  const visible = screen.getAllDisplays().some((d) => {
-    const a = d.workArea;
-    return saved.x + 40 > a.x && saved.x < a.x + a.width - 40 && saved.y >= a.y - 4 && saved.y < a.y + a.height - 40;
-  });
-  if (!visible) return defaultWidgetBounds();
-  return { x: saved.x, y: saved.y, width: WIDGET_SIZE.width, height: WIDGET_SIZE.compact };
+// Widget her açılışta ana ekranın üst ortasında başlar (kullanıcı oturum içinde sürükleyebilir).
+function defaultWidgetBounds() {
+  const area = screen.getPrimaryDisplay().workArea;
+  const d = widgetDims(false);
+  return { x: Math.round(area.x + (area.width - d.width) / 2), y: area.y + 8, width: d.width, height: d.height };
+}
+
+// Boyut değişince ortası aynı yerde kalsın.
+function setWidgetScale(delta) {
+  if (!alive(widgetWin)) return;
+  const i = WIDGET_SCALES.indexOf(widgetScale());
+  const next = WIDGET_SCALES[Math.min(WIDGET_SCALES.length - 1, Math.max(0, i + (delta > 0 ? 1 : -1)))];
+  if (next === widgetScale()) return;
+  const before = widgetWin.getBounds();
+  settings.set('widgetScale', next);
+  const d = widgetDims(widgetExpanded);
+  widgetWin.webContents.setZoomFactor(next);
+  widgetWin.setResizable(true);
+  widgetWin.setBounds({ x: Math.round(before.x + (before.width - d.width) / 2), y: before.y, width: d.width, height: d.height });
+  widgetWin.setResizable(false);
 }
 
 function createWidget() {
-  const win = new BrowserWindow(Object.assign(restoreWidgetBounds(), {
+  const win = new BrowserWindow(Object.assign(defaultWidgetBounds(), {
     frame: false,
     transparent: true,
     resizable: false,
@@ -350,12 +351,9 @@ function createWidget() {
   win.setAlwaysOnTop(true, 'screen-saver');
   lockNavigation(win);
 
-  win.on('moved', () => {
-    const b = win.getBounds();
-    saveWindowState({ widget: { x: b.x, y: b.y } });
-  });
   win.on('closed', () => { widgetWin = null; });
   win.webContents.on('did-finish-load', () => {
+    win.webContents.setZoomFactor(widgetScale());
     if (lastState) win.webContents.send('ct:state', lastState);
   });
 
@@ -369,6 +367,7 @@ function syncWidgetVisibility() {
   if (!alive(widgetWin)) return;
   const shouldShow = widgetWanted && (widgetForced || !!(lastState && lastState.joined));
   if (shouldShow && !widgetWin.isVisible()) {
+    widgetWin.webContents.send('ct:widget-shown');   // soluklaşma sayacı baştan başlasın
     widgetWin.showInactive();
     widgetWin.setAlwaysOnTop(true, 'screen-saver');
   } else if (!shouldShow && widgetWin.isVisible()) {
@@ -423,7 +422,8 @@ function setWidgetExpanded(expanded) {
   widgetExpanded = !!expanded;
   const b = widgetWin.getBounds();
   widgetWin.setResizable(true);
-  widgetWin.setBounds({ x: b.x, y: b.y, width: WIDGET_SIZE.width, height: widgetExpanded ? WIDGET_SIZE.expanded : WIDGET_SIZE.compact });
+  const d = widgetDims(widgetExpanded);
+  widgetWin.setBounds({ x: b.x, y: b.y, width: d.width, height: d.height });
   widgetWin.setResizable(false);
 }
 
@@ -500,9 +500,14 @@ function registerIpc() {
 
   ipcMain.on('ct:widget-hide', (event) => {
     if (!isFrom(event, widgetWin)) return;
-    // Ana pencere de gizliyken widget'ı kapatmak uygulamayı görünmez yapar; ana pencereyi geri getir.
-    if (alive(mainWin) && !mainWin.isVisible()) { showMain(); return; }
+    // Ana pencere de gizliyken widget'ı kapatmak uygulamayı görünmez yapar; ana pencereyi de geri getir.
+    if (alive(mainWin) && !mainWin.isVisible()) showMain();
+    widgetForced = false;
     setWidgetWanted(false);
+  });
+
+  ipcMain.on('ct:widget-scale', (event, delta) => {
+    if (isFrom(event, widgetWin)) setWidgetScale(Number(delta) || 0);
   });
 
   ipcMain.on('ct:widget-mode', (event) => {
@@ -563,7 +568,8 @@ if (!app.requestSingleInstanceLock()) {
     initUpdater(() => mainWin);
 
     settings.load();
-    widgetWanted = settings.get('widgetVisible') !== false;
+    // Widget her açılışta kapalı başlar; isteyen W düğmesi, tepsi menüsü ya da Alt+Shift+W ile açar.
+    widgetWanted = false;
     // Windows kaydı ile ayar farklıysa (kullanıcı Görev Yöneticisi'nden kapattıysa) Windows'u esas al.
     try {
       const atLogin = !!app.getLoginItemSettings({ args: app.isPackaged ? ['--gizli'] : [app.getAppPath(), '--gizli'] }).openAtLogin;

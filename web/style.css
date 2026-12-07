@@ -1,90 +1,97 @@
 /* =========================================================================
    Counter Talk — görünüm
-   Renk sistemi: 4 palet (mono, pastel, okyanus, adaçayı) × açık/koyu tema.
-   Renk değerleri ve arka plan animasyonu "Corbel" (Code And Chill, MIT) panosundan uyarlandı;
-   lisans metni: THIRD_PARTY_NOTICES.md
+   Renk sistemi: 4 palet (grafit, mavi, indigo, yeşil) × açık/koyu tema. Renkler Apple'ın sistem
+   renklerine (iOS/macOS) yakın seçildi; arka plan animasyonu "Corbel" (Code And Chill, MIT) panosundan
+   uyarlandı — lisans metni: THIRD_PARTY_NOTICES.md. Palet kimlikleri eski adlarıyla saklanır
+   (mono=grafit, pastel=mavi, ocean=indigo, sage=yeşil), kayıtlı tercihler bozulmasın diye.
    Palet ve tema <html data-palette="..." data-theme="..."> ile seçilir (tema.js).
    ========================================================================= */
 
-/* --- pastel, açık (temel değerler) --- */
+/* --- temel: Apple sistem renkleri, açık tema (palet "mavi" bu değerleri kullanır) --- */
 :root{
-  --ct-bg:#e6ecef;--ct-mesh-a:#bcd9f2;--ct-mesh-b:#bfe6d6;--ct-mesh-c:#f6cfc7;
-  --ct-glass:rgba(255,255,255,.5);--ct-glass-2:rgba(255,255,255,.66);--ct-glass-3:rgba(255,255,255,.86);--ct-rim:rgba(255,255,255,.82);
-  --ct-float:#fbfcfd;--ct-well:rgba(20,32,42,.06);--ct-line:rgba(20,32,42,.09);--ct-line-2:rgba(20,32,42,.16);
-  --ct-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 24px 48px -30px rgba(28,60,82,.3);
-  --ct-shadow-pop:0 24px 60px -18px rgba(20,40,56,.34),0 2px 6px rgba(20,40,56,.08);
-  --ct-text:#14202a;--ct-muted:#4c5a65;--ct-faint:#5f6d78;
-  --ct-primary:#2a6f9a;--ct-primary-soft:#d6e8f5;
-  --ct-pill:#14202a;--ct-on-pill:#f3f7f8;
-  --ct-sky:#a9d2f1;--ct-on-sky:#14202a;--ct-mint:#a7e1ca;--ct-lemon:#f1e08f;--ct-coral:#f6b4a3;--ct-tile-text:#14202a;
-  --ct-up:#22735c;--ct-up-soft:#d5eee4;--ct-down:#b1412a;--ct-down-soft:#f8e1da;--ct-warn:#85580a;--ct-warn-soft:#f5ead2;
-  --ct-sat:1;
-  --ct-video:#0b1014;
   color-scheme:light;
+  --ct-accent:#007AFF;
+  --ct-bg:#F2F2F7;--ct-mesh-a:rgba(0,122,255,.10);--ct-mesh-b:rgba(90,200,250,.08);--ct-mesh-c:rgba(175,82,222,.06);
+  --ct-glass:rgba(255,255,255,.72);--ct-glass-2:rgba(255,255,255,.84);--ct-glass-3:rgba(255,255,255,.95);--ct-rim:rgba(255,255,255,.9);
+  --ct-float:#FFFFFF;--ct-well:rgba(118,118,128,.12);--ct-line:rgba(60,60,67,.12);--ct-line-2:rgba(60,60,67,.22);
+  --ct-shadow:0 1px 2px rgba(0,0,0,.04),0 14px 34px -18px rgba(0,0,0,.18);
+  --ct-shadow-pop:0 24px 60px -18px rgba(0,0,0,.25),0 2px 6px rgba(0,0,0,.06);
+  --ct-text:#1C1C1E;--ct-muted:#545458;--ct-faint:#6C6C70;
+  --ct-primary:var(--ct-accent);--ct-primary-soft:rgba(0,122,255,.12);
+  --ct-pill:var(--ct-accent);--ct-on-pill:#FFFFFF;
+  --ct-sky:#D6E8FF;--ct-on-sky:#1C1C1E;--ct-mint:#D3F2DC;--ct-lemon:#FFF1C7;--ct-coral:#FFDCD8;--ct-tile-text:#1C1C1E;
+  --ct-up:#248A3D;--ct-up-soft:#E2F5E7;--ct-down:#D70015;--ct-down-soft:#FFE4E6;--ct-warn:#9A5700;--ct-warn-soft:#FFF1DA;
+  --ct-sat:1;
+  --ct-video:#000000;
 }
+/* --- koyu tema --- */
 :root[data-theme="dark"]{
-  --ct-bg:#0c1216;--ct-mesh-a:rgba(70,140,200,.32);--ct-mesh-b:rgba(46,160,128,.24);--ct-mesh-c:rgba(230,120,95,.15);
-  --ct-glass:rgba(255,255,255,.05);--ct-glass-2:rgba(255,255,255,.085);--ct-glass-3:#1d272e;--ct-rim:rgba(255,255,255,.075);
-  --ct-float:#1a242b;--ct-well:rgba(255,255,255,.065);--ct-line:rgba(255,255,255,.085);--ct-line-2:rgba(255,255,255,.16);
-  --ct-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 24px 48px -30px rgba(0,0,0,.7);
-  --ct-shadow-pop:0 24px 60px -18px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.08);
-  --ct-text:#e8eef1;--ct-muted:#a7b3bb;--ct-faint:#8d9aa3;
-  --ct-primary:#79b6e3;--ct-primary-soft:rgba(121,182,227,.15);
-  --ct-pill:#e8eef1;--ct-on-pill:#0f171c;
-  --ct-up:#6fd3b0;--ct-up-soft:rgba(111,211,176,.13);--ct-down:#f2937c;--ct-down-soft:rgba(242,147,124,.13);--ct-warn:#e8bd62;--ct-warn-soft:rgba(232,189,98,.13);
-  --ct-video:#05080a;
   color-scheme:dark;
+  --ct-accent:#0A84FF;
+  --ct-bg:#000000;--ct-mesh-a:rgba(10,132,255,.16);--ct-mesh-b:rgba(100,210,255,.08);--ct-mesh-c:rgba(191,90,242,.08);
+  --ct-glass:rgba(28,28,30,.72);--ct-glass-2:rgba(44,44,46,.78);--ct-glass-3:#1C1C1E;--ct-rim:rgba(255,255,255,.08);
+  --ct-float:#1C1C1E;--ct-well:rgba(118,118,128,.24);--ct-line:rgba(255,255,255,.09);--ct-line-2:rgba(255,255,255,.17);
+  --ct-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 24px 48px -30px rgba(0,0,0,.8);
+  --ct-shadow-pop:0 24px 60px -18px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.08);
+  --ct-text:#F2F2F7;--ct-muted:#AEAEB2;--ct-faint:#8E8E93;
+  --ct-primary-soft:rgba(10,132,255,.18);
+  --ct-on-pill:#FFFFFF;
+  --ct-sky:#1E3A5C;--ct-on-sky:#F2F2F7;--ct-mint:#1D3D2A;--ct-lemon:#3D3418;--ct-coral:#45221F;--ct-tile-text:#F2F2F7;
+  --ct-up:#30D158;--ct-up-soft:rgba(48,209,88,.15);--ct-down:#FF453A;--ct-down-soft:rgba(255,69,58,.15);--ct-warn:#FFD60A;--ct-warn-soft:rgba(255,214,10,.13);
+  --ct-video:#000000;
 }
-/* --- okyanus --- */
+
+/* --- palet: mavi (eski "pastel" adıyla saklanır) — temel değerler --- */
+
+/* --- palet: indigo (eski "ocean") --- */
 :root[data-palette="ocean"]{
-  --ct-bg:#e4ebf0;--ct-mesh-a:#b4d3ef;--ct-mesh-b:#b6e2e6;--ct-mesh-c:#cfe0f3;
-  --ct-sky:#9fcbef;--ct-mint:#9fdce0;--ct-lemon:#cfe3f5;--ct-coral:#8fc6d6;--ct-primary:#1f5d86;
+  --ct-accent:#5856D6;--ct-primary-soft:rgba(88,86,214,.12);
+  --ct-mesh-a:rgba(88,86,214,.11);--ct-mesh-b:rgba(175,82,222,.08);--ct-mesh-c:rgba(0,122,255,.06);
+  --ct-sky:#E0DEFF;--ct-mint:#E9DDF7;--ct-lemon:#DCEBFF;--ct-coral:#F7DDEB;
 }
 :root[data-palette="ocean"][data-theme="dark"]{
-  --ct-bg:#0a1118;--ct-mesh-a:rgba(60,130,200,.34);--ct-mesh-b:rgba(40,160,170,.24);--ct-mesh-c:rgba(90,140,210,.16);--ct-primary:#79b6e3;
+  --ct-accent:#5E5CE6;--ct-primary-soft:rgba(94,92,230,.2);
+  --ct-mesh-a:rgba(94,92,230,.18);--ct-mesh-b:rgba(191,90,242,.1);--ct-mesh-c:rgba(10,132,255,.07);
+  --ct-sky:#2A2858;--ct-mint:#3A2450;--ct-lemon:#1E3150;--ct-coral:#4A2238;
 }
-/* --- adaçayı --- */
+
+/* --- palet: yeşil (eski "sage") --- */
 :root[data-palette="sage"]{
-  --ct-bg:#e9ebe4;--ct-mesh-a:#cfe3c8;--ct-mesh-b:#e6e2c6;--ct-mesh-c:#c9e2d6;
-  --ct-primary:#2f6b4f;--ct-primary-soft:#dcede3;
-  --ct-sky:#bfe0c4;--ct-mint:#a9dcc6;--ct-lemon:#ece2a8;--ct-coral:#e9c9a7;
+  --ct-accent:#248A3D;--ct-primary-soft:rgba(52,199,89,.14);
+  --ct-mesh-a:rgba(52,199,89,.10);--ct-mesh-b:rgba(48,176,199,.08);--ct-mesh-c:rgba(255,204,0,.06);
+  --ct-sky:#D3F2DC;--ct-mint:#D2F0EE;--ct-lemon:#FFF1C7;--ct-coral:#E6F4D2;
 }
 :root[data-palette="sage"][data-theme="dark"]{
-  --ct-bg:#0c120f;--ct-mesh-a:rgba(80,160,110,.28);--ct-mesh-b:rgba(200,180,90,.14);--ct-mesh-c:rgba(60,150,130,.2);
-  --ct-primary:#8fd1ad;--ct-primary-soft:rgba(143,209,173,.15);
+  --ct-accent:#30D158;--ct-on-pill:#00210A;--ct-primary-soft:rgba(48,209,88,.16);
+  --ct-mesh-a:rgba(48,209,88,.14);--ct-mesh-b:rgba(64,200,224,.08);--ct-mesh-c:rgba(255,214,10,.05);
+  --ct-sky:#1D3D2A;--ct-mint:#163A3A;--ct-lemon:#3D3418;--ct-coral:#2C3A1A;
 }
-/* --- mono (siyah-beyaz, varsayılan) --- */
+
+/* --- palet: grafit (eski "mono") — renksiz, sade --- */
 :root[data-palette="mono"]{
-  --ct-bg:#efefed;--ct-mesh-a:#e1e1de;--ct-mesh-b:#f9f9f7;--ct-mesh-c:#e6e6e3;
-  --ct-glass:rgba(255,255,255,.64);--ct-glass-2:rgba(255,255,255,.78);--ct-glass-3:rgba(255,255,255,.94);--ct-rim:rgba(255,255,255,.92);
-  --ct-float:#fcfcfb;--ct-well:rgba(17,17,17,.06);--ct-line:rgba(17,17,17,.09);--ct-line-2:rgba(17,17,17,.17);
-  --ct-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 22px 44px -30px rgba(0,0,0,.22);
-  --ct-text:#121212;--ct-muted:#4f4f4c;--ct-faint:#636360;
-  --ct-primary:#121212;--ct-primary-soft:#e4e4e1;
-  --ct-pill:#121212;--ct-on-pill:#f6f6f4;
-  --ct-sky:#121212;--ct-on-sky:#f6f6f4;--ct-mint:#ffffff;--ct-lemon:#e2e2de;--ct-coral:#d2d2cd;
+  --ct-accent:#1C1C1E;--ct-primary-soft:rgba(118,118,128,.16);
+  --ct-mesh-a:rgba(0,0,0,.035);--ct-mesh-b:rgba(255,255,255,.6);--ct-mesh-c:rgba(0,0,0,.02);
+  --ct-pill:#1C1C1E;--ct-on-pill:#FFFFFF;
+  --ct-sky:#1C1C1E;--ct-on-sky:#FFFFFF;--ct-mint:#FFFFFF;--ct-lemon:#E5E5EA;--ct-coral:#D1D1D6;
   --ct-sat:0;
 }
 :root[data-palette="mono"][data-theme="dark"]{
-  --ct-bg:#0b0b0b;--ct-mesh-a:rgba(255,255,255,.05);--ct-mesh-b:rgba(255,255,255,.025);--ct-mesh-c:rgba(255,255,255,.035);
-  --ct-glass:rgba(255,255,255,.045);--ct-glass-2:rgba(255,255,255,.08);--ct-glass-3:#202020;--ct-rim:rgba(255,255,255,.075);
-  --ct-float:#1a1a1a;--ct-well:rgba(255,255,255,.065);--ct-line:rgba(255,255,255,.085);--ct-line-2:rgba(255,255,255,.16);
-  --ct-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 24px 48px -30px rgba(0,0,0,.8);
-  --ct-text:#ededeb;--ct-muted:#a9a9a5;--ct-faint:#8e8e8a;
-  --ct-primary:#ededeb;--ct-primary-soft:rgba(255,255,255,.1);
-  --ct-pill:#ededeb;--ct-on-pill:#111111;
-  --ct-sky:#f0f0ee;--ct-on-sky:#111111;--ct-mint:#d6d6d2;--ct-lemon:#c2c2bd;--ct-coral:#ababa6;
+  --ct-accent:#F2F2F7;--ct-primary-soft:rgba(118,118,128,.28);
+  --ct-mesh-a:rgba(255,255,255,.04);--ct-mesh-b:rgba(255,255,255,.02);--ct-mesh-c:rgba(255,255,255,.03);
+  --ct-pill:#F2F2F7;--ct-on-pill:#000000;
+  --ct-sky:#F2F2F7;--ct-on-sky:#000000;--ct-mint:#3A3A3C;--ct-lemon:#48484A;--ct-coral:#636366;--ct-tile-text:#F2F2F7;
 }
 
 /* =========================================================================
    Sayfa
    ========================================================================= */
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{scroll-behavior:smooth}
 body{
   margin:0;
   min-height:100vh;
-  font-family:'Urbanist','Avenir Next','Avenir','Segoe UI Variable Display','Segoe UI','Helvetica Neue',ui-sans-serif,system-ui,-apple-system,sans-serif;
+  font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI Variable Text','Segoe UI Variable Display','Segoe UI','Helvetica Neue',Inter,system-ui,sans-serif;
   font-size:14px;font-weight:500;line-height:1.45;
   font-variant-numeric:tabular-nums;
   -webkit-font-smoothing:antialiased;
@@ -97,7 +104,7 @@ body{
 
 /* yumuşak, yavaşça kayan renk lekeleri */
 .mesh{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-.mesh i{position:absolute;border-radius:50%;filter:blur(60px);opacity:.95}
+.mesh i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.9}
 .mesh i:nth-child(1){width:62vmax;height:62vmax;left:-18vmax;top:-24vmax;background:radial-gradient(closest-side,var(--ct-mesh-a),transparent);animation:ct-drift-a 26s ease-in-out infinite alternate}
 .mesh i:nth-child(2){width:70vmax;height:70vmax;right:-24vmax;bottom:-30vmax;background:radial-gradient(closest-side,var(--ct-mesh-b),transparent);animation:ct-drift-b 32s ease-in-out infinite alternate}
 .mesh i:nth-child(3){width:46vmax;height:46vmax;right:8vmax;top:-16vmax;background:radial-gradient(closest-side,var(--ct-mesh-c),transparent);animation:ct-drift-c 22s ease-in-out infinite alternate}
@@ -113,8 +120,7 @@ body{
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .brand{display:inline-flex;align-items:center;gap:10px;font-size:17px;font-weight:800;letter-spacing:-.02em}
 .brand small{display:block;color:var(--ct-muted);font-size:12px;font-weight:600;letter-spacing:0}
-.brand-mark{position:relative;display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:13px;background:var(--ct-pill);color:var(--ct-on-pill)}
-.brand-mark svg{width:20px;height:20px}
+.brand-mark{display:block;width:40px;height:40px;flex:none;filter:drop-shadow(0 3px 8px rgba(94,92,230,.28))}
 .topbar-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 
 .badge{display:inline-flex;align-items:center;height:34px;padding:0 13px;border-radius:999px;background:var(--ct-glass);box-shadow:inset 0 0 0 1px var(--ct-rim),var(--ct-shadow);color:var(--ct-muted);font-size:11px;font-weight:700;letter-spacing:.06em;backdrop-filter:blur(12px)}
@@ -208,3 +214,11 @@ body.ct-room-open #modul-sesli-sohbet .ct-shell{margin-top:0}
 .is-app ::-webkit-scrollbar-thumb{background:var(--ct-line-2);border:3px solid transparent;border-radius:999px;background-clip:content-box}
 .is-app ::-webkit-scrollbar-thumb:hover{background-color:var(--ct-faint)}
 .is-app ::-webkit-scrollbar-corner{background:transparent}
+
+/* yazı boyutu (sadece masaüstü uygulamasında görünür) */
+.font-ctl{display:flex;align-items:center;gap:2px;margin-left:2px;padding-left:6px;border-left:1px solid var(--ct-line)}
+.font-ctl button{display:inline-flex;align-items:baseline;justify-content:center;min-width:30px;height:30px;line-height:30px;white-space:nowrap;padding:0 6px;border:0;border-radius:999px;background:transparent;color:var(--ct-text);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.font-ctl button small{font-size:11px;margin-left:1px}
+.font-ctl button:hover{background:var(--ct-well)}
+.font-ctl button:disabled{opacity:.35;cursor:default}
+.font-ctl span{min-width:38px;text-align:center;font-size:11.5px;font-weight:700;color:var(--ct-muted)}

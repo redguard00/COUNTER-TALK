@@ -25,6 +25,10 @@
     notJoined: $('ct-not-joined'),
     mute: $('ct-mute-btn'),
     share: $('ct-share-btn'),
+    sound: $('ct-sound-btn'),
+    close: $('ct-close-btn'),
+    sizeDown: $('ct-size-down'),
+    sizeUp: $('ct-size-up'),
     showMain: $('ct-show-main-btn'),
     expand: $('ct-expand-btn'),
     panel: $('ct-panel'),
@@ -208,6 +212,13 @@
     els.mute.disabled = !joined;
     els.share.disabled = !joined;
     els.expand.disabled = !joined;
+    // Müzik düğmesi sadece yönetici koduyla girene görünür: bas çalsın, tekrar bas dursun.
+    els.sound.hidden = !(joined && state.me.admin);
+    var playing = !!(joined && state.me.soundPlaying);
+    els.sound.classList.toggle('is-on', playing);
+    els.sound.title = playing ? 'Sesi durdur' : 'Sesi çal';
+    els.sound.setAttribute('aria-label', els.sound.title);
+    els.sound.setAttribute('aria-pressed', String(playing));
     if (!joined) {
       if (expanded) setExpanded(false);
       return;
@@ -268,8 +279,39 @@
   els.share.addEventListener('click', function () {
     api.command({ type: state && state.me && state.me.sharing ? 'stopShare' : 'shareThisScreen' });
   });
+  els.close.addEventListener('click', function () { if (api.hide) api.hide(); });
+  els.sizeDown.addEventListener('click', function () { if (api.scale) api.scale(-1); });
+  els.sizeUp.addEventListener('click', function () { if (api.scale) api.scale(1); });
+  // Ctrl + fare tekerleği ile de boyut değişir.
+  window.addEventListener('wheel', function (event) {
+    if (!event.ctrlKey || !api.scale) return;
+    event.preventDefault();
+    api.scale(event.deltaY < 0 ? 1 : -1);
+  }, { passive: false });
+  els.sound.addEventListener('click', function () { api.command({ type: 'toggleSound' }); });
   els.showMain.addEventListener('click', function () { if (api.showMain) api.showMain(); });
   els.expand.addEventListener('click', function () { setExpanded(!expanded); });
+
+  /* ---------------------------------------------------------------- boşta soluklaşma */
+
+  var IDLE_MS = 2000;
+  var idleTimer = null;
+  var hovering = false;
+
+  function wake() {
+    els.root.classList.remove('is-idle');
+    clearTimeout(idleTimer);
+    if (hovering) return;
+    idleTimer = setTimeout(function () { els.root.classList.add('is-idle'); }, IDLE_MS);
+  }
+
+  document.documentElement.addEventListener('mouseenter', function () { hovering = true; wake(); });
+  document.documentElement.addEventListener('mouseleave', function () { hovering = false; wake(); });
+  document.addEventListener('mousemove', function () { if (!hovering) { hovering = true; wake(); } });
+  document.addEventListener('focusin', wake);
+  // Widget her göründüğünde önce tam görünür başlasın, 2 sn sonra soluklaşsın.
+  if (api.onShown) api.onShown(function () { hovering = false; wake(); });
+  wake();
 
   render(null);
   api.onState(render);

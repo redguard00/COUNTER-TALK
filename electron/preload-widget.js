@@ -16,5 +16,14 @@ contextBridge.exposeInMainWorld('ctWidget', {
   },
   setExpanded: (expanded) => ipcRenderer.send('ct:widget-expand', !!expanded),
   showMain: () => ipcRenderer.send('ct:show-main'),
-  hide: () => ipcRenderer.send('ct:widget-hide')
+  hide: () => ipcRenderer.send('ct:widget-hide'),
+  // Widget ekrana her geldiğinde (gizliyken gösterildi)
+  onShown: (fn) => {
+    if (typeof fn !== 'function') return () => {};
+    const handler = () => { try { fn(); } catch (err) { console.warn(err); } };
+    ipcRenderer.on('ct:widget-shown', handler);
+    return () => ipcRenderer.removeListener('ct:widget-shown', handler);
+  },
+  // Boyut: -1 küçült, +1 büyüt
+  scale: (delta) => ipcRenderer.send('ct:widget-scale', delta > 0 ? 1 : -1)
 });

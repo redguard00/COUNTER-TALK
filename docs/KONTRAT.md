@@ -182,6 +182,7 @@ window.ctWidget = {
 | `ct:win-state` | main → ana pencere | { maximized } |
 | `ct:viewer-pin` | izleme penceresi → main | bool (her zaman üstte). Sadece `viewer.html` pencerelerinden kabul edilir |
 | `ct:ducking` | ana pencere → main (invoke) | 'get' / 'fix' / 'undo' / 'open' → { supported, value, error? } (Windows'un diğer sesleri kısma ayarı, `electron/ducking.js`) |
+| `ct:widget-scale` | widget → main | -1 / +1 (boyut 0.7 / 0.85 / 1, `ayarlar.json` → `widgetScale`) |
 
 ---
 
@@ -214,6 +215,32 @@ window.ctWidget = {
   açılır ve pencere kapanınca bırakılır. Durumda `peers[].viewing` = pencere açık mı.
 
 ---
+
+### 6h. Görünüm: paletler ve yazı boyutu
+- Paletler Apple sistem renklerine göre: kimlikler değişmedi (`pastel`=Mavi, varsayılan; `ocean`=İndigo;
+  `sage`=Yeşil; `mono`=Grafit). Vurgu rengi `--ct-accent`, `--ct-pill` ondan gelir. Yazı tipi sistem yazı tipi
+  (Windows'ta Segoe UI Variable).
+- Yazı boyutu (sadece masaüstü): üst çubukta A− / % / A+, Ctrl + / − / 0. `ctApp.setZoom(f)` → `webFrame.setZoomFactor`,
+  adımlar 90–150%, varsayılan %110, `localStorage countertalk:yazi`.
+
+### 6g. Widget davranışı (v0.1.0 öncesi düzenleme)
+- Uygulama her açıldığında widget **kapalı** başlar; W düğmesi, tepsi menüsü ya da Alt+Shift+W ile açılır.
+- Her açılışta ana ekranın üst ortasında başlar (konum kaydedilmez). Şeritte küçük × (`ctWidget.hide()`),
+  açılır panelde A− / A+ ve Ctrl + tekerlek ile boyut (`ctWidget.scale(±1)`); sayfa aynı oranda yakınlaştırılır.
+- Fare üzerinde değilken 2 sn sonra %42 opaklığa soluklaşır (`.is-idle`), fare gelince geri döner. Her gösterilişte
+  main `ct:widget-shown` gönderir (`ctWidget.onShown`), sayaç baştan başlar.
+- Ana penceredeki ×: odadaysan tepsiye indirir (konuşma sürer), odada değilsen uygulamayı kapatır.
+
+### 6f. Yönetici sesi (sadece yönetici)
+- Katılma formunda "Yönetici kodu" (`#ct-admin-code`). Kod düz yazı tutulmaz; `SHA-256('countertalk:' + kod)` →
+  `ADMIN_HASH`. Yanlış kod → odaya girilmez, uyarı. Doğruysa `state.admin`, durumda `me.admin: true`.
+  Bu istemci tarafı bir "eğlence kilidi"dir, gerçek güvenlik değildir (kod açık depoda özet olarak durur).
+- Ses uygulamayla gelir: `web/sesler/vurma.mp3` (kaynağın 2.–14. saniyesi, 12 sn). Ekleme/düzenleme arayüzü yok.
+- Düğmeler (sadece yöneticiye görünür): widget'ta müzik notası (`ct:command {type:'toggleSound'}`), ana pencerede
+  `#ct-soundboard`. Bas çalsın, tekrar bas dursun; basılmazsa ses bitince durur. Durumda `me.soundPlaying`.
+  API: `CounterTalk.toggleSound()`.
+- Çalma: mikrofon + ses WebAudio ile karıştırılır, gönderilen mikrofon izi geçici olarak karışımla değiştirilir
+  (`replaceTrack`), bitince mikrofona dönülür. Susturulmuşken de ses gider. Yönetici kendisi de duyar.
 
 ### 6e. Ses ayarları (Claude, G07 sonrası)
 - Ses gönderimi en çok 64 kbps (`VOICE_BITRATE`), Opus FEC Chromium'da varsayılan açık.

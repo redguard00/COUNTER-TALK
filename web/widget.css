@@ -195,6 +195,9 @@ body {
 .ct-btn-mute.is-muted .i-on { display: none; }
 .ct-btn-mute.is-muted .i-off { display: block; }
 
+/* Yönetici sesi çalarken */
+.ct-btn-sound.is-on { background: var(--ct-up-soft); color: var(--ct-up); box-shadow: inset 0 0 0 1.5px var(--ct-up); }
+
 /* Ekran paylaşımı açıkken */
 .ct-btn-share.is-on { background: var(--ct-up-soft); color: var(--ct-up); box-shadow: inset 0 0 0 1.5px var(--ct-up); }
 
@@ -298,3 +301,19 @@ body {
   .ct-avatar, .ct-btn, .ct-btn-expand svg, .ct-peer-avatar { transition: none; }
   .ct-avatar.speaking { box-shadow: 0 0 0 2.5px var(--ct-up); }
 }
+
+/* Kapat: küçük ve sönük, yanlışlıkla basılmasın */
+.ct-btn-close { width: 24px; height: 24px; background: transparent; box-shadow: none; color: var(--ct-faint); margin-left: 2px; }
+.ct-btn-close:hover { background: var(--ct-down-soft); color: var(--ct-down); }
+.ct-btn-close svg { width: 13px; height: 13px; }
+
+/* Boyut düğmeleri (açılır panelin başlığında) */
+.ct-size { margin-left: auto; display: inline-flex; gap: 2px; }
+.ct-size button { border: 0; border-radius: 999px; padding: 2px 7px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; background: var(--ct-well); color: var(--ct-muted); }
+.ct-size button:hover { color: var(--ct-text); }
+
+/* Boşta: fare widget'ın üzerinde değilken 2 sn sonra soluklaşır (göz takılmasın); fare gelince geri döner.
+   Tamamen kaybolmaz, okunabilir kalır. */
+.ct-widget { transition: opacity 600ms ease; }
+.ct-widget.is-idle { opacity: .42; }
+.ct-widget:not(.is-idle) { transition-duration: 120ms; }
