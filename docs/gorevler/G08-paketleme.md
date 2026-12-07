@@ -16,7 +16,8 @@
 1. **electron-builder** (devDependency) ve **electron-updater** (dependency).
 2. `package.json` `build`:
    - `appId: "com.redguard.countertalk"`, `productName: "Counter Talk"`
-   - `files`: `electron/**`, `web/**`, `package.json` — `docs/`, `yedek/`, `turn-worker.js` **girmez**
+   - `files`: `electron/**`, `web/**`, `build/icon.*`, `package.json`, `LICENSE`, `THIRD_PARTY_NOTICES.md` — `docs/`, `yedek/`, `turn-worker.js` **girmez**
+   - Kurulumda lisans ekranı: `nsis.license: "LICENSE"` (kullanıcı kurmadan önce lisansı görür)
    - Windows hedefi **nsis**: kullanıcı kurulum klasörünü seçebilsin, masaüstü kısayolu, başlat menüsü kısayolu,
      yönetici izni istemesin (`perMachine: false`), Türkçe kurulum (`installerLanguages: ["tr_TR"]`, `language: "1055"`).
    - Çıktı adı: `CounterTalk-Setup-${version}.exe`

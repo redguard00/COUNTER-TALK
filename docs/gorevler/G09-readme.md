@@ -16,6 +16,8 @@
 6. **Sorun giderme** (madde madde): ses gelmiyor → "Sesi etkinleştir"; biri bağlanamıyor → isminin yanındaki "TURN"/"doğrudan" yazısı;
    ekran bozuk → "işlemci yetmiyor"/"yükleme hızı yetmiyor" uyarıları ve kalite ayarı; güncellemeler otomatik.
 7. **Tarayıcıdan kullanmak isteyenler için** site adresi (yer tutucu: `https://SITE_ADRESI`).
-8. **Katkı:** "redguard katkılarıyla". Lisans satırı için yer tutucu bırak.
+8. **Katkı ve lisans:** "redguard katkılarıyla". Lisans bölümü: "Tüm hakları saklıdır — kişisel kullanım için
+   ücretsiz indirip kurabilirsin; kodu kopyalamak, değiştirmek ya da dağıtmak için izin gerekir. Ayrıntılar: `LICENSE`.
+   Kullanılan açık kaynak bileşenler: `THIRD_PARTY_NOTICES.md`." 
 
 Ekran görüntüleri için `docs/gorseller/…png` yer tutucuları koy (resimleri kullanıcı ekleyecek). Uzunluk: en fazla ~150 satır.

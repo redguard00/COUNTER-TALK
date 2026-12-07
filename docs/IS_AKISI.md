@@ -17,8 +17,11 @@ Teknik ayrıntılar ve tüm parçaların uyması gereken kurallar: **`docs/KONTR
 | G02 Çekirdek köprüsü | ✅ bitti (Claude) |
 | G03 Widget | ✅ bitti (Haiku yazdı, Claude düzeltti: fonksiyon çağrılmıyordu, tıklama dinleyicileri katlanıyordu) |
 | G04 Açılış sahnesi | ✅ bitti (Haiku yazdı, Claude düzeltti: shader metni bozuktu, yazı tipi yanlış yerden okunuyordu, otomatik geçiş görünmüyordu) |
-| G05, G07, G08, G09 | ⏳ ajanlara verilebilir (birbirini beklemez) |
-| G06 | ⏳ G05'ten sonra (Claude) |
+| G05 İzleme penceresi arayüzü | ✅ bitti (Haiku yazdı, Claude düzeltti: bekleme ekranında araç çubuğu yoktu, sınıf adı çakışıyordu, ses simgesi ters çalışıyordu) |
+| Ek işler | ✅ uygulama simgesi, çerçevesiz pencere, W (widget modu) düğmesi, kaydırma çubuğu düzeltmesi |
+| Lisans | ✅ `LICENSE` (tüm hakları saklı) + `THIRD_PARTY_NOTICES.md` (ReactHive ve Code And Chill MIT bildirimleri) |
+| G06 İzleme penceresi bağlantısı | ⏳ sırada (Claude) |
+| G07, G08, G09 | ⏳ ajanlara verilebilir (birbirini beklemez) |
 | G10 | ⏳ v0.1.0'dan sonra (Claude) |
 
 **Çalıştırma:** `npm install` → `npm start`. Geliştirme modunda F12 her pencerede geliştirici araçlarını açar.
@@ -80,7 +83,7 @@ tarayıcıda denenebilecek şekilde tarif edildi.
 1. Yeni bir dal aç: `git checkout -b g03-widget` (her görev kendi dalında; bozulursa ana kod etkilenmez).
 2. Ajana (Cline vb.) **yeni bir sohbet** aç ve şunu yapıştır (görev numarasını değiştir):
 
-   > Counter Talk projesinde çalışıyorsun. Önce `docs/KONTRAT.md` ve `docs/gorevler/G05-izleme-arayuz.md`
+   > Counter Talk projesinde çalışıyorsun. Önce `docs/KONTRAT.md` ve `docs/gorevler/G07-tepsi-ayarlar.md`
    > dosyalarını baştan sona oku. Sadece görev dosyasında "Dokunabileceğin dosyalar" altında yazan
    > dosyaları oluştur veya değiştir; başka hiçbir dosyaya dokunma. KONTRAT'a uymayan bir şey gerekirse
    > dur ve bana sor. Kabul kriterlerini gerçekten test et: sayfayı tarayıcıda aç (`npm run web` →

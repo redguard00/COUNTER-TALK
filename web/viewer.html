@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="tr" data-palette="mono" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Counter Talk — İzleme</title>
+  <script src="tema.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body id="ct-viewer-body">
+  <div id="ct-viewer-container">
+    <!-- Video container -->
+    <div id="ct-viewer-video-container">
+      <video id="ct-viewer-video" autoplay playsinline muted></video>
+      
+      <!-- Görüntü bekleniyor -->
+      <div id="ct-viewer-loading" class="ct-viewer-wait">
+        <div class="ct-spinner"></div>
+        <div class="ct-loading-text">Görüntü bekleniyor…</div>
+      </div>
+      
+      <!-- Paylaşım biterse -->
+      <div id="ct-viewer-stopped" class="ct-stopped">
+        <div class="ct-stopped-text" id="ct-viewer-stopped-text"></div>
+      </div>
+    </div>
+
+    <!-- Araç çubuğu -->
+    <div id="ct-viewer-toolbar" class="ct-toolbar">
+      <!-- Sol taraf: avatar + ad -->
+      <div class="ct-toolbar-left">
+        <div id="ct-viewer-avatar" class="ct-avatar-dot"></div>
+        <div id="ct-viewer-name" class="ct-toolbar-name"></div>
+      </div>
+      
+      <!-- Sağ taraf: düğmeler -->
+      <div class="ct-toolbar-right">
+        <!-- Ses aç/kapat -->
+        <button id="ct-viewer-mute" class="ct-toolbar-btn" type="button" aria-label="Sesi aç" title="Sesi aç"><svg class="ct-icon i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6"/><path d="M16 9l6 6"/></svg><svg class="ct-icon i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+        
+        <!-- Her zaman üstte (iğne) - window.ctViewerPin varsa göster -->
+        <button id="ct-viewer-pin" class="ct-toolbar-btn" type="button" aria-label="Her zaman üstte" title="Her zaman üstte" hidden><svg class="ct-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.8V5h6v5.8l2.5 3.2H6.5z"/><path d="M8 5h8"/></svg></button>
+        
+        <!-- Tam ekran -->
+        <button id="ct-viewer-fullscreen" class="ct-toolbar-btn" type="button" aria-label="Tam ekran" title="Tam ekran">
+          <svg class="ct-icon" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>
+          </svg>
+        </button>
+        
+        <!-- Kapat -->
+        <button id="ct-viewer-close" class="ct-toolbar-btn ct-toolbar-close" type="button" aria-label="Kapat" title="Kapat">
+          <svg class="ct-icon" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Yeniden boyutlandırma ipucu (sağ alt) -->
+    <div id="ct-viewer-resize-hint" class="ct-resize-hint" aria-hidden="true"><svg class="ct-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14l-6 6"/><path d="M20 8 8 20"/></svg></div>
+  </div>
+
+  <script src="viewer.js"></script>
+</body>
+</html>

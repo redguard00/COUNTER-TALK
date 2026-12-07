@@ -1,0 +1,242 @@
+/* =========================================================================
+   Counter Talk — İzleme penceresi stiller
+   ========================================================================= */
+
+#ct-viewer-body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  user-select: none;
+}
+
+#ct-viewer-container {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ct-bg);
+  font-family: 'Urbanist', 'Avenir Next', 'Avenir', 'Segoe UI Variable Display', 'Segoe UI', 'Helvetica Neue', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  color: var(--ct-text);
+}
+
+/* Video container */
+#ct-viewer-video-container {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ct-video);
+  border-radius: 14px;
+  margin: 0;
+  overflow: hidden;
+}
+
+#ct-viewer-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+/* Görüntü bekleniyor */
+.ct-viewer-wait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: var(--ct-video);
+  pointer-events: none;
+}
+
+.ct-spinner {
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--ct-glass);
+  border-top-color: var(--ct-text);
+  border-radius: 50%;
+  animation: ct-spin 0.8s linear infinite;
+}
+
+@keyframes ct-spin {
+  to { transform: rotate(360deg); }
+}
+
+.ct-viewer-wait-text {
+  color: var(--ct-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Paylaşım biterse */
+.ct-stopped {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.ct-stopped.show {
+  opacity: 1;
+}
+
+.ct-stopped-text {
+  color: var(--ct-text);
+  font-size: 16px;
+  font-weight: 500;
+  text-align: center;
+  padding: 32px;
+}
+
+/* Araç çubuğu */
+.ct-toolbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  background: var(--ct-glass);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--ct-line);
+  gap: 12px;
+  z-index: 100;
+  -webkit-app-region: drag;
+  opacity: 1;
+  transition: opacity 0.3s ease-out;
+}
+
+.ct-toolbar.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ct-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  -webkit-app-region: drag;
+}
+
+.ct-avatar-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--ct-primary);
+}
+
+.ct-toolbar-name {
+  color: var(--ct-text);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  -webkit-app-region: drag;
+}
+
+.ct-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+
+/* Toolbar düğmeleri */
+.ct-toolbar-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ct-text);
+  cursor: pointer;
+  transition: background-color 0.2s;
+  -webkit-app-region: no-drag;
+  flex-shrink: 0;
+}
+
+.ct-toolbar-btn:hover {
+  background: var(--ct-glass-2);
+}
+
+.ct-toolbar-btn:active {
+  background: var(--ct-glass-3);
+}
+
+.ct-toolbar-btn.muted {
+  color: var(--ct-down);
+}
+
+.ct-icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+/* Yeniden boyutlandırma ipucu */
+.ct-resize-hint {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  font-size: 20px;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Dar pencere (320px altında) - sadece ikonlar */
+@media (max-width: 360px) {
+  .ct-toolbar-name {
+    display: none;
+  }
+  
+  .ct-toolbar-left {
+    justify-content: center;
+  }
+}
+
+/* Çift tıklamayla tam ekran aç/kapat */
+#ct-viewer-video-container {
+  cursor: pointer;
+}
+
+/* Tam ekran modu */
+#ct-viewer-container:fullscreen #ct-viewer-video-container {
+  border-radius: 0;
+}
+
+
+/* --- Claude düzeltmeleri --- */
+[hidden]{display:none!important}
+.ct-toolbar-btn .i-on{display:none}
+.ct-toolbar-btn.is-on .i-on{display:block}
+.ct-toolbar-btn.is-on .i-off{display:none}
+.ct-toolbar-btn.is-on{color:var(--ct-up)}
+.ct-toolbar-btn.pinned{color:var(--ct-up)}
+.ct-toolbar-close:hover{background:var(--ct-down);color:#fff}
+.ct-icon{width:18px;height:18px}
+.ct-resize-hint{display:grid;place-items:center;width:18px;height:18px;color:rgba(255,255,255,.35);background:none!important;pointer-events:none}
+.ct-resize-hint svg{width:14px;height:14px}

@@ -1,0 +1,69 @@
+Counter Talk
+Telif Hakkı (c) 2026 redguard. Tüm hakları saklıdır.
+Copyright (c) 2026 redguard. All rights reserved.
+
+------------------------------------------------------------------------------
+TÜRKÇE
+------------------------------------------------------------------------------
+
+Bu depodaki kaynak kodu, tasarım, simgeler ve diğer içerik ("Yazılım") redguard'a
+aittir. Kaynak kodun herkese açık olarak görüntülenebilmesi, Yazılım üzerinde
+herhangi bir hak verildiği anlamına gelmez.
+
+1. Kullanım izni
+   Yazılımın, bu deponun "Releases" sayfasında yayımlanan resmî kurulum dosyalarını
+   indirip kişisel ve ticari olmayan amaçla kurmanıza ve kullanmanıza ücretsiz
+   olarak izin verilir.
+
+2. Yasaklar
+   redguard'ın önceden yazılı izni olmadan:
+   a) Kaynak kodu veya herhangi bir bölümünü kopyalayamaz, değiştiremez, başka bir
+      projede kullanamazsınız;
+   b) Yazılımı veya değiştirilmiş bir sürümünü dağıtamaz, yayımlayamaz,
+      satamaz, kiralayamaz veya alt lisans veremezsiniz;
+   c) Yazılımı ticari bir ürün veya hizmetin parçası olarak kullanamazsınız;
+   d) Telif hakkı ve lisans bildirimlerini kaldıramaz veya değiştiremezsiniz.
+
+3. Üçüncü taraf bileşenler
+   Yazılımda kendi lisanslarıyla dağıtılan üçüncü taraf bileşenler bulunur
+   (bkz. THIRD_PARTY_NOTICES.md). Bu bileşenler bu dosyanın değil, kendi
+   lisanslarının koşullarına tabidir.
+
+4. Garanti yokluğu
+   Yazılım "olduğu gibi" sunulur. Açık veya örtülü hiçbir garanti verilmez.
+   redguard, Yazılımın kullanımından doğan hiçbir zarardan sorumlu tutulamaz.
+
+İzin talepleri için: GitHub üzerinden redguard00 ile iletişime geçin.
+
+------------------------------------------------------------------------------
+ENGLISH
+------------------------------------------------------------------------------
+
+The source code, design, icons and other content in this repository (the
+"Software") belong to redguard. The fact that the source code is publicly
+viewable does not grant any rights in the Software.
+
+1. Permission to use
+   You may download the official installers published on this repository's
+   "Releases" page and install and use them free of charge for personal,
+   non-commercial purposes.
+
+2. Restrictions
+   Without redguard's prior written permission you may not:
+   a) copy, modify, or reuse the source code or any part of it in another project;
+   b) distribute, publish, sell, rent, or sublicense the Software or a modified
+      version of it;
+   c) use the Software as part of a commercial product or service;
+   d) remove or alter any copyright or license notices.
+
+3. Third-party components
+   The Software includes third-party components distributed under their own
+   licenses (see THIRD_PARTY_NOTICES.md). Those components are governed by their
+   own licenses, not by this file.
+
+4. No warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED. IN NO EVENT SHALL redguard BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+For permission requests: contact redguard00 on GitHub.

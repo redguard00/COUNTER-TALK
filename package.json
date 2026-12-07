@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Ücretsiz P2P sesli sohbet ve ekran paylaşımı",
   "author": "redguard",
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "main": "electron/main.js",
   "scripts": {

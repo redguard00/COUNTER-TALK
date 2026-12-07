@@ -1,3 +1,6 @@
+// Counter Talk — açılış sahnesi.
+// Sıvı cam efekti: "Fluid Type", ReactHive (https://21st.dev/@reacthive/components/fluid-type), MIT lisansı.
+// Copyright (c) ReactHive. Lisans metni: THIRD_PARTY_NOTICES.md
 "use strict";
 
 // Shader metinleri (kaynak koddan aynen)
