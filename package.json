@@ -40,7 +40,7 @@
         "tr_TR"
       ],
       "language": "1055",
-      "artifactName": "CounterTalk-Setup-${version}.${ext}"
+      "artifactName": "CounterTalk-Setup.${ext}"
     },
     "publish": {
       "provider": "github",
