@@ -216,6 +216,14 @@ window.ctWidget = {
 
 ---
 
+### 6j. Hata kaydı ve beyaz ekran (v0.1.2)
+- `electron/kayit.js` → `userData/kayit/counter-talk.log` (512 KB'ta `.1` olarak döner). Kişisel veri yazılmaz.
+  Yazılanlar: sürüm/Windows/ekran kartı, sayfa yüklenemedi, sayfa/GPU süreci çöktü, yanıt vermiyor, sayfa konsol hataları.
+- Beyaz ekran algılama: ana pencere gösterildikten 2,5 sn (hazır değilse 5 sn) sonra `capturePage`; görüntü tek renkse
+  ya da ana sayfa süreci çöktüyse ya da GPU süreci 2 kez çöktüyse kullanıcıya sorulur → `gpuOff: true`, `app.relaunch()`.
+- `ayarlar.json → gpuOff` ya da `--gpu-kapali` → `app.disableHardwareAcceleration()` (uygulama hazır olmadan; bu yüzden
+  `settings.load()` artık dosyanın başında). Tepsi: "Grafik hızlandırmayı kapat (beyaz ekran olursa)", "Hata kaydını aç".
+
 ### 6i. Güvenlik (v0.1.1)
 - **Sinyal şifreleme:** oda kodundan PBKDF2-SHA256 (150.000 tur, tuz `countertalk/v3/oda`) ile 384 bit türetilir:
   ilk 256 bit AES-GCM anahtarı, sonraki 128 bit konu kimliği. Konu: `countertalk/v3/<kimlik>/ev` ve `/u/<kişi id>`.

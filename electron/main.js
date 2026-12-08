@@ -10,6 +10,8 @@ const settings = require('./settings');
 const { createTray, applyLoginItem } = require('./tray');
 const { registerHotkeys } = require('./hotkeys');
 const ducking = require('./ducking');
+const kayit = require('./kayit');
+const os = require('os');
 const { initUpdater } = require('./updater');
 const fs = require('fs');
 const path = require('path');
@@ -38,6 +40,120 @@ const ALLOWED_PERMISSIONS = new Set(['media', 'display-capture', 'fullscreen', '
 // Chromium sohbet sırasında Windows mikrofon seviyesini kendi kendine oynatmasın
 // (ses bir yükselip bir alçalıyor, cızırtılı geliyordu). Seviyeyi yazılım içi otomatik kazanç ayarlıyor.
 app.commandLine.appendSwitch('disable-features', 'WebRtcAllowInputVolumeAdjustment');
+
+// Ayarlar erken okunur: grafik hızlandırma kararı uygulama hazır olmadan verilmeli.
+settings.load();
+kayit.info('---- açılış', 'sürüm', app.getVersion(), 'electron', process.versions.electron,
+  'windows', os.release(), os.arch(), 'paketli', app.isPackaged);
+
+// Beyaz ekran / çizim sorunu: bazı ekran kartı sürücüleri Chromium ile sayfayı çizemiyor.
+// Sorun algılanınca (aşağıda) ya da kullanıcı tepsiden seçince grafik hızlandırma kapatılır.
+// Komut satırından da kapatılabilir: "Counter Talk.exe" --gpu-kapali
+const GPU_OFF = !!settings.get('gpuOff') || process.argv.includes('--gpu-kapali');
+if (GPU_OFF) {
+  app.disableHardwareAcceleration();
+  kayit.info('grafik hızlandırma kapalı');
+}
+
+process.on('uncaughtException', (err) => kayit.error('ana süreç hatası', err));
+process.on('unhandledRejection', (err) => kayit.error('ana süreç (promise) hatası', err));
+
+// Grafik hızlandırmayı kapatıp (ya da açıp) uygulamayı yeniden başlat.
+function restartWithGpu(off, reason) {
+  kayit.warn('grafik hızlandırma', off ? 'kapatılıyor' : 'açılıyor', '-', reason || '');
+  settings.set('gpuOff', !!off);
+  settings.flush();
+  quitting = true;
+  app.relaunch({ args: process.argv.slice(1).filter((a) => a !== '--gpu-kapali') });
+  app.exit(0);
+}
+
+let gpuCrashes = 0;
+let askedGpu = false;
+
+// Sorun algılandı: kullanıcıya sor (bir kez), "Evet" derse grafik hızlandırmasız yeniden başlat.
+function offerGpuOff(reason) {
+  kayit.warn('çizim sorunu algılandı:', reason);
+  if (askedGpu) return;
+  askedGpu = true;
+  const { dialog } = require('electron');
+  if (GPU_OFF) {
+    dialog.showMessageBox({
+      type: 'warning',
+      title: 'Counter Talk',
+      message: 'Counter Talk ekranı çizemiyor.',
+      detail: 'Grafik hızlandırma zaten kapalı. Lütfen hata kaydını (tepsi simgesi → Hata kaydını aç) uygulamayı veren kişiye gönder.',
+      buttons: ['Hata kaydını aç', 'Kapat'],
+      defaultId: 0,
+      cancelId: 1
+    }).then((r) => { if (r.response === 0) openLog(); });
+    return;
+  }
+  dialog.showMessageBox({
+    type: 'warning',
+    title: 'Counter Talk',
+    message: 'Ekran düzgün görüntülenemiyor gibi görünüyor.',
+    detail: 'Bu genellikle ekran kartı sürücüsünden kaynaklanır. Grafik hızlandırmayı kapatıp Counter Talk\'u yeniden başlatalım mı? (Ses ve sohbet etkilenmez; tepsi menüsünden geri açabilirsin.)',
+    buttons: ['Evet, yeniden başlat', 'Hayır'],
+    defaultId: 0,
+    cancelId: 1
+  }).then((r) => { if (r.response === 0) restartWithGpu(true, reason); });
+}
+
+function openLog() {
+  const { shell } = require('electron');
+  const f = kayit.path();
+  if (f) shell.openPath(f).catch(() => {});
+}
+
+// Pencerelerdeki yükleme hatası, çökme ve sayfa hatalarını kayda yaz.
+function watchContents(win, label) {
+  const wc = win.webContents;
+  wc.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
+    if (isMainFrame) kayit.error(label, 'sayfa yüklenemedi', code, desc, url);
+  });
+  wc.on('render-process-gone', (e, details) => {
+    kayit.error(label, 'sayfa süreci kapandı', details && details.reason, details && details.exitCode);
+    if (label === 'ana' && details && details.reason !== 'clean-exit') offerGpuOff('ana sayfa süreci: ' + details.reason);
+  });
+  wc.on('unresponsive', () => kayit.warn(label, 'yanıt vermiyor'));
+  let consoleErrors = 0;
+  wc.on('console-message', (...args) => {
+    // Electron 35+: tek nesne { level: 'error', message, lineNumber, sourceId }; eskisi: (event, level, message, line, source)
+    const ev = args[0] || {};
+    const level = typeof ev.level === 'string' ? ev.level : (args[1] === 3 ? 'error' : '');
+    if (level !== 'error' || consoleErrors > 50) return;
+    consoleErrors++;
+    const message = typeof ev.message === 'string' ? ev.message : args[2];
+    const line = ev.lineNumber != null ? ev.lineNumber : args[3];
+    const source = ev.sourceId != null ? ev.sourceId : args[4];
+    kayit.error(label, 'sayfa hatası:', String(message).slice(0, 400), '@', String(source || '').replace(/^.*\//, ''), line);
+  });
+}
+
+// Ana pencere açıldıktan sonra gerçekten bir şey çizilmiş mi? Ekran görüntüsü tek renkse (bomboş) sorun var.
+function checkPainted() {
+  if (!alive(mainWin) || !mainWin.isVisible()) return;
+  mainWin.webContents.capturePage().then((img) => {
+    if (img.isEmpty()) { offerGpuOff('ekran görüntüsü boş'); return; }
+    const size = img.getSize();
+    const bmp = img.toBitmap();
+    if (!size.width || !size.height || !bmp.length) { offerGpuOff('ekran görüntüsü boş'); return; }
+    // Seyrek örnekle: renkler arası en büyük fark çok küçükse sayfa çizilmemiş demektir.
+    let min = Infinity, max = -Infinity;   // üç kanal toplamı: 0–765
+    const stride = size.width * 4;
+    for (let y = 4; y < size.height; y += Math.max(1, Math.floor(size.height / 40))) {
+      for (let x = 4; x < size.width; x += Math.max(1, Math.floor(size.width / 40))) {
+        const i = y * stride + x * 4;
+        const v = bmp[i] + bmp[i + 1] + bmp[i + 2];
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+    }
+    if (max - min < 12) offerGpuOff('sayfa çizilmedi (tek renk ' + min + '-' + max + ', ' + size.width + 'x' + size.height + ')');
+    else kayit.info('ana pencere çizildi', size.width + 'x' + size.height, 'renk aralığı', min + '-' + max);
+  }).catch((err) => kayit.warn('ekran kontrolü yapılamadı', err && err.message));
+}
 
 protocol.registerSchemesAsPrivileged([{
   scheme: SCHEME,
@@ -567,7 +683,13 @@ if (!app.requestSingleInstanceLock()) {
     // Otomatik güncellemeyi başlat
     initUpdater(() => mainWin);
 
-    settings.load();
+    // Ekran kartı bilgisi (beyaz ekran sorunlarında en çok bu işe yarar). GPU süreci hazır olunca gelir.
+    app.getGPUInfo('basic').then((info) => {
+      const devices = (info && info.gpuDevice || []).map((d) => ({ vendor: d.vendorId, device: d.deviceId, active: d.active, driver: d.driverVersion }));
+      let feature = null;
+      try { feature = app.getGPUFeatureStatus(); } catch (err) {}
+      kayit.info('ekran kartı', devices, 'durum', feature && { gpu: feature.gpu_compositing, webgl: feature.webgl, raster: feature.rasterization });
+    }).catch((err) => kayit.warn('ekran kartı bilgisi alınamadı', err && err.message));
     // Widget her açılışta kapalı başlar; isteyen W düğmesi, tepsi menüsü ya da Alt+Shift+W ile açar.
     widgetWanted = false;
     // Windows kaydı ile ayar farklıysa (kullanıcı Görev Yöneticisi'nden kapattıysa) Windows'u esas al.
@@ -581,6 +703,8 @@ if (!app.requestSingleInstanceLock()) {
       onToggleWidget: () => toggleWidget(),
       onToggleMute: () => toggleMute(),
       onQuit: () => { quitting = true; app.quit(); },
+      onToggleGpu: () => restartWithGpu(!settings.get('gpuOff'), 'tepsi menüsünden'),
+      onOpenLog: () => openLog(),
       settings
     });
     updateTray(true);
@@ -590,24 +714,31 @@ if (!app.requestSingleInstanceLock()) {
       // Windows açılışında: açılış sahnesi ve ana pencere yok; tepsiden açılır.
       mainWin = createMainWindow();
       widgetWin = createWidget();
+      watchContents(mainWin, 'ana');
+      watchContents(widgetWin, 'widget');
       return;
     }
 
     splashWin = createSplash();
     mainWin = createMainWindow();
     widgetWin = createWidget();
+    watchContents(mainWin, 'ana');
+    watchContents(widgetWin, 'widget');
 
     let shown = false;
+    let mainReady = false;
     const revealMain = () => {
       if (shown || !alive(mainWin)) return;
       shown = true;
+      if (!mainReady) kayit.warn('ana pencere süre dolduğu için hazır olmadan gösterildi');
       mainWin.show();
       if (alive(splashWin)) splashWin.destroy();
       splashWin = null;
+      // Gösterildikten biraz sonra gerçekten çizilmiş mi bak (beyaz ekran algılama).
+      setTimeout(checkPainted, mainReady ? 2500 : 5000);
     };
     // Ana pencere hazır olunca: açılış sahnesi ekrandaysa en az SPLASH_MIN_MS göster,
     // henüz ekrana gelmediyse gelmesini bekle (yavaş bilgisayarlarda efekt yarıda kesilmesin).
-    let mainReady = false;
     const revealWhenReady = () => {
       if (!mainReady) return;
       if (!alive(splashWin)) { revealMain(); return; }
@@ -620,12 +751,21 @@ if (!app.requestSingleInstanceLock()) {
     setTimeout(revealMain, SPLASH_MAX_MS);
   });
 
+  app.on('child-process-gone', (e, details) => {
+    kayit.error('alt süreç kapandı', details && details.type, details && details.reason, details && details.exitCode);
+    if (details && details.type === 'GPU' && details.reason !== 'clean-exit') {
+      gpuCrashes++;
+      if (gpuCrashes >= 2 || details.reason === 'launch-failed') offerGpuOff('ekran kartı süreci ' + details.reason);
+    }
+  });
+
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', () => {
     quitting = true;
     settings.flush();
   });
   app.on('will-quit', () => {
+    kayit.info('kapanış');
     if (stopHotkeys) stopHotkeys();
   });
 }

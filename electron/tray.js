@@ -28,7 +28,7 @@ function applyLoginItem(on) {
 
 function createTray(options) {
   const { Tray, Menu } = require('electron');
-  const { iconPath, onShowMain, onToggleWidget, onToggleMute, onQuit, settings } = options;
+  const { iconPath, onShowMain, onToggleWidget, onToggleMute, onQuit, onToggleGpu, onOpenLog, settings } = options;
 
   let currentState = {
     joined: false,
@@ -78,6 +78,20 @@ function createTray(options) {
           settings.set('launchAtStartup', newValue);
           applyLoginItem(newValue);
         }
+      },
+      { type: 'separator' },
+      {
+        // Beyaz ekran / görüntü bozulması için. Değişince uygulama yeniden başlar.
+        label: 'Grafik hızlandırmayı kapat (beyaz ekran olursa)',
+        type: 'checkbox',
+        checked: !!settings.get('gpuOff'),
+        visible: typeof onToggleGpu === 'function',
+        click: () => { if (onToggleGpu) onToggleGpu(); }
+      },
+      {
+        label: 'Hata kaydını aç',
+        visible: typeof onOpenLog === 'function',
+        click: () => { if (onOpenLog) onOpenLog(); }
       },
       { type: 'separator' },
       {
