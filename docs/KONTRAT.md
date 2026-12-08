@@ -216,6 +216,17 @@ window.ctWidget = {
 
 ---
 
+### 6i. Güvenlik (v0.1.1)
+- **Sinyal şifreleme:** oda kodundan PBKDF2-SHA256 (150.000 tur, tuz `countertalk/v3/oda`) ile 384 bit türetilir:
+  ilk 256 bit AES-GCM anahtarı, sonraki 128 bit konu kimliği. Konu: `countertalk/v3/<kimlik>/ev` ve `/u/<kişi id>`.
+  Kablodaki mesaj `{ v: 3, iv, c }` (base64); içi eski düz mesaj (`v:1`, `room`, `type` …). Şifresi çözülemeyen ya da
+  64 KB'tan büyük mesaj yok sayılır. Gönderme ve çözme tek sırada (`txChain` / `rxChain`), teklif → ICE sırası korunur.
+  Odadan çıkarken "bye" gidene kadar (en çok 800 ms) eski bağlantılar açık tutulur. v0.1.0 (v2, şifresiz) ile uyumsuz.
+- **Sınırlar:** odada en çok 16 kişi (`MAX_PEERS`), uzak adlar `cleanName` ile temizlenir (görünmez/yön karakterleri, 18 karakter).
+- **CSP:** index/widget/viewer/splash sayfalarında `<meta http-equiv="Content-Security-Policy">`. Yeni bir dış sunucu
+  (broker, API, resim sitesi) eklenirse index.html'deki `connect-src` / `img-src` listesine de eklenmeli.
+- Google Fonts kaldırıldı (sistem yazı tipi kullanılıyor; açılışta Google'a istek gitmiyor).
+
 ### 6h. Görünüm: paletler ve yazı boyutu
 - Paletler Apple sistem renklerine göre: kimlikler değişmedi (`pastel`=Mavi, varsayılan; `ocean`=İndigo;
   `sage`=Yeşil; `mono`=Grafit). Vurgu rengi `--ct-accent`, `--ct-pill` ondan gelir. Yazı tipi sistem yazı tipi
@@ -263,5 +274,5 @@ window.ctWidget = {
 - `modul_sesli_sohbet.js`'nin kullandığı `id="ct-…"` adları (ör. `ct-name`, `ct-room`, `ct-mute`, `ct-share`,
   `ct-participants`, `ct-chat-list` …) ve `#modul-sesli-sohbet` kapsayıcısı. Görünümü (CSS) serbestçe değiştir,
   ama bu id'leri silme/yeniden adlandırma.
-- `TOPIC_PREFIX`, sinyal mesaj tipleri (`hello`, `offer`, `ice` …) — değişirse eski sürümle bağlantı kopar.
+- `TOPIC_PREFIX`, şifreleme parametreleri (§6i), sinyal mesaj tipleri (`hello`, `offer`, `ice` …) — değişirse eski sürümle bağlantı kopar.
 - Bu dosyadaki API adları.

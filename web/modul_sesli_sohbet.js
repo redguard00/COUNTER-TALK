@@ -6,7 +6,12 @@
   window.__counterTalkLoaded = true;
 
   const ROOT_ID = 'modul-sesli-sohbet';
-  const TOPIC_PREFIX = 'countertalk/v2/';   // v2: eski sürümle aynı odaya düşmesin
+  // v3: sinyal mesajları oda koduyla şifreli; konu adında oda kodu yerine ondan türetilen gizli bir kimlik var.
+  // Umumi sunucuyu dinleyen biri oda kodlarını, adları ve IP adreslerini göremez, odayı bulamaz.
+  const TOPIC_PREFIX = 'countertalk/v3/';
+  const KDF_ITERATIONS = 150000;            // oda kodundan anahtar türetme (kaba kuvvet denemelerini yavaşlatır)
+  const MAX_PEERS = 16;                     // odaya sahte kişi doldurulmasına karşı sınır
+  const MAX_WIRE = 64000;                   // tek sinyal mesajı en fazla (bayt)
   const BROKERS = [
     'wss://broker.emqx.io:8084/mqtt',
     'wss://broker.hivemq.com:8884/mqtt',
@@ -227,6 +232,55 @@
   };
 
   const randRoom = () => rand(8).toUpperCase();
+
+  /* ---------- sinyal şifreleme ---------- */
+
+  const toB64 = (bytes) => {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  };
+  const fromB64 = (text) => {
+    const bin = atob(text);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  };
+
+  // Oda kodundan PBKDF2 ile 384 bit: ilk 256 bit AES-GCM anahtarı, sonraki 128 bit konu kimliği.
+  async function deriveRoomSecrets(room) {
+    if (!window.crypto || !crypto.subtle) {
+      throw new Error('Bu bağlantı güvenli değil; şifreleme için HTTPS (ya da localhost) gerekli.');
+    }
+    const enc = new TextEncoder();
+    const base = await crypto.subtle.importKey('raw', enc.encode(room), 'PBKDF2', false, ['deriveBits']);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('countertalk/v3/oda'), iterations: KDF_ITERATIONS },
+      base, 384
+    ));
+    const key = await crypto.subtle.importKey('raw', bits.slice(0, 32), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+    const topic = Array.from(bits.slice(32, 48)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    return { key: key, topic: topic };
+  }
+
+  async function sealSignal(sec, text) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, sec.key, new TextEncoder().encode(text));
+    return JSON.stringify({ v: 3, iv: toB64(iv), c: toB64(new Uint8Array(data)) });
+  }
+
+  async function openSignal(sec, wire) {
+    const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(wire.iv) }, sec.key, fromB64(wire.c));
+    return new TextDecoder().decode(data);
+  }
+
+  const roomTopic = (sec) => TOPIC_PREFIX + sec.topic;
+
+  // Uzaktan gelen adlar: görünmez/yön değiştiren karakterler atılır, en fazla 18 karakter.
+  const cleanName = (value) => String(value || '')
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, '')
+    .trim()
+    .slice(0, 18) || 'Oyuncu';
 
   const sanitizeRoom = (value) => String(value || '')
     .toUpperCase()
@@ -522,6 +576,9 @@
   const state = {
     me: { id: uid(), name: '' },
     room: '',
+    sec: null,                 // { key, topic } oda kodundan türetilen şifreleme anahtarı ve gizli konu kimliği
+    txChain: Promise.resolve(),
+    rxChain: Promise.resolve(),
     joined: false,
     joinedAt: 0,
     localStream: null,
@@ -920,24 +977,46 @@
       t: Date.now()
     };
 
-    // RTCSessionDescription gibi nesneler BroadcastChannel ile kopyalanamaz;
-    // bu yüzden iki kanala da düz JSON metni gönderilir.
+    // RTCSessionDescription gibi nesneler BroadcastChannel ile kopyalanamaz; düz JSON metni şifrelenip gönderilir.
     const json = JSON.stringify(message);
+    const sec = state.sec;
+    if (!sec) return;
+    const links = state.links;
+    const bc = state.bc;
+    const topic = roomTopic(sec) + (to ? '/u/' + to : '/ev');
 
-    if (state.bc) {
-      try { state.bc.postMessage(json); } catch (err) {}
-    }
-
-    // Aynı mesaj bağlı tüm brokerlara gider; alıcı tarafta message.id ile tekilleştirilir.
-    const topic = TOPIC_PREFIX + state.room + (to ? '/u/' + to : '/ev');
-    state.links.forEach((link) => {
-      if (link.client && link.client.connected) link.client.publish(topic, json);
-    });
+    // Şifreleme eşzamansız: mesajların sırası (teklif → ICE) bozulmasın diye tek sırada gönderilir.
+    state.txChain = state.txChain.then(async () => {
+      const wire = await sealSignal(sec, json);
+      // Odadan çıkarken ("bye") eski bağlantılar kullanılır; odadaysak güncel bağlantılar.
+      const targetLinks = state.sec === sec ? state.links : links;
+      const targetBc = state.sec === sec ? state.bc : bc;
+      if (targetBc) {
+        try { targetBc.postMessage(wire); } catch (err) {}
+      }
+      // Aynı mesaj bağlı tüm brokerlara gider; alıcı tarafta message.id ile tekilleştirilir.
+      targetLinks.forEach((link) => {
+        if (link.client && link.client.connected) link.client.publish(topic, wire);
+      });
+    }).catch(() => {});
   }
 
   function receiveSignal(raw) {
-    if (!state.joined) return;
+    if (!state.joined || !state.sec || typeof raw !== 'string' || raw.length > MAX_WIRE) return;
+    let wire;
+    try { wire = JSON.parse(raw); } catch (err) { return; }
+    if (!wire || wire.v !== 3 || typeof wire.iv !== 'string' || typeof wire.c !== 'string') return;
+    const sec = state.sec;
+    // Çözme de eşzamansız: geliş sırasıyla işlensin.
+    state.rxChain = state.rxChain.then(async () => {
+      let plain;
+      try { plain = await openSignal(sec, wire); } catch (err) { return; }   // yanlış anahtar / bozuk mesaj
+      if (state.sec !== sec || !state.joined) return;
+      handleSignalText(plain);
+    }).catch(() => {});
+  }
 
+  function handleSignalText(raw) {
     let message = raw;
     if (typeof raw === 'string') {
       try { message = JSON.parse(raw); } catch (err) { return; }
@@ -965,7 +1044,7 @@
   function handleSignal(message) {
     const data = message.data || {};
     const from = message.from;
-    const name = data.name || message.name || 'Oyuncu';
+    const name = cleanName(data.name || message.name);
 
     switch (message.type) {
       case 'hello': {
@@ -1050,8 +1129,9 @@
     }
   }
 
-  function ensurePeer(id, name) {
-    if (!id || id === state.me.id) return null;
+  function ensurePeer(id, rawName) {
+    if (!id || typeof id !== 'string' || id.length > 64 || id === state.me.id) return null;
+    const name = rawName ? cleanName(rawName) : '';
 
     let peer = state.peers.get(id);
 
@@ -1065,6 +1145,7 @@
     }
 
     if (!state.localStream) return null;
+    if (state.peers.size >= MAX_PEERS) return null;
 
     peer = {
       id: id,
@@ -2215,7 +2296,9 @@
 
     client.onMessage = (message) => {
       if (link.client !== client || link.dead) return;
-      if (message.topic === TOPIC_PREFIX + state.room + '/ev' || message.topic === TOPIC_PREFIX + state.room + '/u/' + state.me.id) {
+      if (!state.sec) return;
+      const base = roomTopic(state.sec);
+      if (message.topic === base + '/ev' || message.topic === base + '/u/' + state.me.id) {
         receiveSignal(message.payload);
       }
     };
@@ -2254,8 +2337,8 @@
       return;
     }
 
-    client.subscribe(TOPIC_PREFIX + state.room + '/ev');
-    client.subscribe(TOPIC_PREFIX + state.room + '/u/' + state.me.id);
+    client.subscribe(roomTopic(state.sec) + '/ev');
+    client.subscribe(roomTopic(state.sec) + '/u/' + state.me.id);
     updateNetState();
     showWarning('');
     setStatus('Oda hazır. Arkadaşların katıldığında ses bağlantısı kurulur.');
@@ -2283,7 +2366,7 @@
 
     try {
       if (!window.BroadcastChannel) return;
-      state.bc = new BroadcastChannel(TOPIC_PREFIX + state.room);
+      state.bc = new BroadcastChannel(roomTopic(state.sec));
       state.bc.onmessage = (event) => receiveSignal(event.data);
     } catch (err) {
       state.bc = null;
@@ -2328,6 +2411,9 @@
         throw new Error('Bu tarayıcı mikrofon erişimine izin vermiyor. HTTPS veya localhost kullan.');
       }
 
+      setStatus('Oda anahtarı hazırlanıyor...');
+      const sec = await deriveRoomSecrets(room);
+
       const stream = await navigator.mediaDevices.getUserMedia(micConstraints());
 
       await loadIceServers();
@@ -2335,6 +2421,9 @@
       state.localStream = stream;
       state.me.name = name;
       state.room = room;
+      state.sec = sec;
+      state.txChain = Promise.resolve();
+      state.rxChain = Promise.resolve();
       state.joined = true;
       state.joinedAt = Date.now();
       state.muted = false;
@@ -2687,12 +2776,20 @@
     stopMeter();
     clearReconnect();
 
-    if (state.bc) {
-      try { state.bc.close(); } catch (err) {}
-      state.bc = null;
-    }
-
-    closeLinks();
+    // "bye" şifrelenip gönderilene kadar eski bağlantıları kısa bir süre açık tut.
+    const oldLinks = state.links;
+    const oldBc = state.bc;
+    state.links = [];
+    state.bc = null;
+    state.sec = null;
+    oldLinks.forEach((link) => { clearTimeout(link.timer); link.dead = true; });
+    const closeOld = () => {
+      if (oldBc) { try { oldBc.close(); } catch (err) {} }
+      oldLinks.forEach((link) => {
+        if (link.client) { const c = link.client; link.client = null; try { c.close(); } catch (err) {} }
+      });
+    };
+    Promise.race([state.txChain, new Promise((resolve) => setTimeout(resolve, 800))]).then(closeOld, closeOld);
 
     Array.from(state.peers.keys()).forEach(closePeer);
     state.peers.clear();

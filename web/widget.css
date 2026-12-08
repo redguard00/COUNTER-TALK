@@ -15,7 +15,7 @@ html, body {
 }
 
 body {
-  font-family: 'Urbanist', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.35;

@@ -24,7 +24,9 @@ Teknik ayrıntılar ve tüm parçaların uyması gereken kurallar: **`docs/KONTR
 | G07 Tepsi, ayarlar, kısayollar | ✅ bitti (Haiku yazdı, Claude düzeltip bağladı) |
 | G08 Paketleme, GitHub yayını, güncelleme | ✅ bitti (Haiku; Claude güncelleme penceresini düzeltti) |
 | Ses: cızırtı, oyun sesinin kısılması | ✅ bitti (Claude) |
-| Ses tahtası + yönetici kodu | ✅ bitti (Claude) |
+| Yönetici sesi + yönetici kodu | ✅ bitti (Claude) |
+| v0.1.0 yayını | ✅ yayında (GitHub Releases) |
+| v0.1.1 güvenlik: şifreli sinyal, kişi sınırı, CSP | ✅ bitti (Claude) |
 | G09 README | ⏳ ajana verilebilir |
 | G10 | ⏳ v0.1.0'dan sonra (Claude) |
 

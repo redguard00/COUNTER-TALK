@@ -2,6 +2,8 @@
 <html lang="tr" data-palette="mono" data-theme="light">
 <head>
 <meta charset="utf-8">
+<!-- Güvenlik: sayfa sadece kendi dosyalarını ve listelenen sunucuları kullanabilir. Yeni bir sunucu eklenirse buraya da yaz. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Counter Talk widget</title>
 <script src="tema.js"></script>

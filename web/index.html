@@ -2,15 +2,14 @@
 <html lang="tr" data-palette="mono" data-theme="light">
 <head>
 <meta charset="utf-8">
+<!-- Güvenlik: sayfa sadece kendi dosyalarını ve listelenen sunucuları kullanabilir. Yeni bir sunucu eklenirse buraya da yaz. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://giphy.com https://*.giphy.com https://tenor.com https://*.tenor.com https://imgur.com https://*.imgur.com; media-src 'self' blob: mediastream:; font-src 'self' data:; connect-src 'self' wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081 https://countertalk.redguard5454.workers.dev https://api.giphy.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Tarayıcı tabanlı ücretsiz sesli sohbet ve ekran paylaşımı.">
 <title>Counter Talk | Sesli Sohbet ve Ekran Paylaşımı</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <script src="tema.js"></script>
 <script src="uygulama.js" defer></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@500;600;650;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
